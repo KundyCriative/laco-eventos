@@ -1,7 +1,7 @@
 # Laço — Guia de implementação e operação
 
 ## Estado desta entrega
-Esta é uma implementação em desenvolvimento na branch `feature/laco-multitenant-platform`. Não é ainda a versão comercial publicada.
+A primeira versão da interface Laço foi publicada em produção no domínio `https://kiany-julieta.vercel.app` a partir da branch `feature/laco-multitenant-platform` (commit `5fde5b6`). A migração multi-casal foi aplicada no Supabase em `20261202152051`. O PR #5 continua em Draft até concluir os testes ponta a ponta com dois casais reais de teste.
 
 ## O que já existe no código
 - Painel do casal com contexto de evento e consulta de convidados filtrada por `event_id`.
@@ -11,15 +11,15 @@ Esta é uma implementação em desenvolvimento na branch `feature/laco-multitena
 - Edge Function `laco-client-provision` publicada no Supabase (ACTIVE, versão 1, JWT verification activa).
 - Migração SQL proposta para eventos, membros, subscrições, RLS, controlo de validade e check-in isolado.
 
-## Sequência obrigatória antes de produção
-1. Rever a migração `supabase/migrations/20261202_laco_multitenant_foundation.sql`.
-2. Confirmar backup recente da base de dados e exportação de convidados/check-ins.
-3. Publicar primeiro o frontend compatível com o esquema legado, para que a portaria deixe de depender da RPC antiga.
-4. Aplicar a migração apenas depois da validação do deploy e confirmar que o proprietário actual tem `app_metadata.role=admin`.
-5. A Edge Function `laco-client-provision` já está publicada com `verify_jwt=true`; confirmar o domínio permitido em `LACO_ALLOWED_ORIGIN`.
-6. Testar com duas contas e dois eventos de teste; verificar que um casal não lê, altera ou valida convidados do outro.
-7. Testar owner, gate, administração da plataforma e subscrições pendente, activa, suspensa e expirada.
-8. Só depois, aprovar o PR e concluir a publicação comercial.
+## Sequência e validação
+1. Backup da base de dados e Storage confirmado pelo proprietário antes da migração.
+2. Frontend Laço publicado no domínio oficial com compatibilidade temporária com o esquema legado.
+3. Migração `laco_multitenant_foundation_20261202` aplicada; a função antiga `process_checkin` foi removida.
+4. Edge Function `laco-client-provision` publicada e confirmada ACTIVE, versão 1, `verify_jwt=true`.
+5. Verificação pós-migração: 1 evento Kiany & Julieta, 1 membro owner, 1 subscrição Founder, 41 convidados, 0 check-ins e 0 registos sem `event_id`.
+6. Teste RLS em contexto `authenticated`: o proprietário vê 1 evento e 41 convidados; um utilizador sem associação vê 0 eventos, 0 convidados e recebe `false` em `can_access_event`.
+7. Teste de ponta a ponta com duas contas e dois casamentos, incluindo criação de casal pela Edge Function e check-in, continua pendente.
+8. Validar owner/gate, estados de subscrição e experiência móvel antes de remover o Draft do PR #5.
 
 ## Criar um cliente
 O painel Laço chama a Edge Function `laco-client-provision`:
@@ -59,8 +59,8 @@ A migração cria o evento `kiany-julieta`, associa a conta admin actual como ow
 - O painel ainda selecciona automaticamente o primeiro evento associado à conta; falta selector quando uma conta tiver vários eventos.
 - O convite é actualmente gerado em PDF/PNG no painel; falta a página pública de convite por slug.
 - O provisionamento por Edge Function está publicado no Supabase; ainda falta validar a criação real de um casal após a migração.
-- A migração multi-casal ainda não foi aplicada à base de dados.
+- A migração multi-casal já foi aplicada; faltam os testes ponta a ponta com duas contas de casal distintas.
 - Falta validar a experiência completa em telemóvel e executar testes reais de isolamento com dois casais.
 
 ## Regra de segurança
-Não remover autenticação. Não expor chaves administrativas no browser. Não activar contas sem confirmação comercial. Não aplicar migrações em produção sem backup, revisão e aprovação. A portaria valida o acesso através de `can_access_event`, que devolve apenas verdadeiro/falso e não expõe valores comerciais da subscrição.
+Não remover autenticação. Não expor chaves administrativas no browser. Não activar contas sem confirmação comercial. Não aplicar migrações em produção sem backup, revisão e aprovação. A portaria valida o acesso através de `can_access_event`, que devolve apenas verdadeiro/falso e não expõe valores comerciais da subscrição. As três funções SECURITY DEFINER expostas no schema public (`platform_create_event`, `platform_update_subscription`, `process_event_checkin`) têm EXECUTE apenas para authenticated e validam o papel global ou a associação ao evento antes de operar; o alerta do advisor é revisto como aviso de desenho, não como acesso anónimo. A protecção contra palavras-passe comprometidas permanece desactivada: a Supabase documenta essa opção como disponível apenas no plano Pro ou superior; não fazer upgrade nem gerar custos sem autorização.
