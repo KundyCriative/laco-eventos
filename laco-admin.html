@@ -43,7 +43,7 @@ button{border:0;border-radius:7px;padding:11px 15px;background:var(--green);colo
 <div><label>Validade até</label><input id="expires" type="date"></div>
 </div><div class="actions"><button id="createButton">Criar evento</button></div><div id="createError" class="error" role="alert"></div>
 </form></section>
-<section class="card"><h2>Eventos registados</h2><p>Os dados apresentados vêm da base de dados. A activação depende do estado da subscrição.</p><div id="eventsMessage" class="muted">A carregar...</div><div class="table-wrap"><table><thead><tr><th>Casal / evento</th><th>Plano</th><th>Preço</th><th>Estado</th><th>Validade</th><th>Acção</th></tr></thead><tbody id="eventsBody"></tbody></table></div></section>
+<section class="card"><h2>Eventos registados</h2><p>Os dados apresentados vêm da base de dados. A activação depende do estado da subscrição.</p><div id="eventsMessage" class="muted">A carregar...</div><div class="table-wrap"><table><thead><tr><th>Casal / evento</th><th>Plano</th><th>Preço</th><th>Estado</th><th>Validade</th><th>Gestão comercial</th></tr></thead><tbody id="eventsBody"></tbody></table></div></section>
 </div>
 </main>
 <script>
@@ -53,7 +53,7 @@ const KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJ0d3JwenlvcGZjZnR4bnRo
 const sb=window.supabase.createClient(URL,KEY,{auth:{persistSession:true,autoRefreshToken:true}});
 const $=id=>document.getElementById(id);
 function message(id,text){$(id).textContent=text||""}
-function formatDate(value){if(!value)return"—";return new Date(value).toLocaleDateString("pt-AO")}
+function formatDate(value){if(!value)return"—";return new Date(value).toLocaleDateString("pt-AO")}\nfunction dateInput(value){return value?new Date(value).toISOString().slice(0,10):""}
 function setAuthed(on){$("loginCard").classList.toggle("hidden",on);$("app").classList.toggle("hidden",!on);$("signOut").classList.toggle("hidden",!on)}
 async function authorize(session){
  if(!session){setAuthed(false);return}
@@ -63,7 +63,7 @@ async function authorize(session){
 }
 async function loadEvents(){
  message("eventsMessage","A carregar eventos...");
- const {data,error}=await sb.from("events").select("id,slug,couple_one,couple_two,status,created_at,event_subscriptions(plan_code,status,price_amount,currency,expires_at)").order("created_at",{ascending:false});
+ const {data,error}=await sb.from("events").select("id,slug,couple_one,couple_two,status,created_at,event_subscriptions(plan_code,status,price_amount,currency,starts_at,expires_at,payment_reference)").order("created_at",{ascending:false});
  if(error){message("eventsMessage","Não foi possível carregar. Confirma se a migração Laço já foi aplicada: "+error.message);return}
  message("eventsMessage",data.length?data.length+" evento(s) registado(s).":"Ainda não existem eventos.");
  $("eventsBody").replaceChildren();
@@ -75,13 +75,21 @@ async function loadEvents(){
   const price=document.createElement("td");price.textContent=sub?Number(sub.price_amount).toLocaleString("pt-AO")+" "+sub.currency:"—";
   const state=document.createElement("td");const pill=document.createElement("span");pill.className="pill "+(sub?.status||"");pill.textContent=sub?.status||"sem plano";state.append(pill);
   const expiry=document.createElement("td");expiry.textContent=formatDate(sub?.expires_at);
-  const action=document.createElement("td");const select=document.createElement("select");["pending","trial","active","past_due","suspended","cancelled","expired"].forEach(v=>{const o=document.createElement("option");o.value=v;o.textContent=v;o.selected=v===(sub?.status||"pending");select.append(o)});const btn=document.createElement("button");btn.textContent="Actualizar";btn.className="secondary";btn.style.marginTop="6px";btn.onclick=()=>updateSubscription(event,sub,select.value);action.append(select,document.createElement("br"),btn);
+  const action=document.createElement("td");
+  const planInput=document.createElement("select");["founder","starter","premium","assistido"].forEach(v=>{const o=document.createElement("option");o.value=v;o.textContent=v;o.selected=v===(sub?.plan_code||"starter");planInput.append(o)});
+  const priceInput=document.createElement("input");priceInput.type="number";priceInput.min="0";priceInput.step="0.01";priceInput.value=sub?.price_amount??0;priceInput.style.width="110px";
+  const expiryInput=document.createElement("input");expiryInput.type="date";expiryInput.value=dateInput(sub?.expires_at);expiryInput.style.width="140px";
+  const paymentInput=document.createElement("input");paymentInput.placeholder="Referência pagamento";paymentInput.value=sub?.payment_reference||"";paymentInput.style.width="170px";
+  const statusInput=document.createElement("select");["pending","trial","active","past_due","suspended","cancelled","expired"].forEach(v=>{const o=document.createElement("option");o.value=v;o.textContent=v;o.selected=v===(sub?.status||"pending");statusInput.append(o)});
+  const btn=document.createElement("button");btn.textContent="Guardar plano";btn.className="secondary";btn.style.marginTop="6px";btn.onclick=()=>updateSubscription(event,sub,{plan:planInput.value,price:Number(priceInput.value||0),expires:expiryInput.value,payment:paymentInput.value,status:statusInput.value});
+  action.append(planInput,document.createElement("br"),priceInput,document.createElement("br"),expiryInput,document.createElement("br"),paymentInput,document.createElement("br"),statusInput,document.createElement("br"),btn);
   tr.append(name,plan,price,state,expiry,action);$("eventsBody").append(tr);
  }
 }
-async function updateSubscription(event,sub,status){
+async function updateSubscription(event,sub,values){
  if(!sub){alert("Não existe subscrição para este evento.");return}
- const {error}=await sb.rpc("platform_update_subscription",{p_event_id:event.id,p_plan_code:sub.plan_code,p_status:status,p_price_amount:sub.price_amount,p_currency:sub.currency,p_starts_at:sub.starts_at||null,p_expires_at:sub.expires_at||null,p_payment_reference:sub.payment_reference||null});
+ const expires=values.expires?new Date(values.expires+"T23:59:59").toISOString():null;
+ const {error}=await sb.rpc("platform_update_subscription",{p_event_id:event.id,p_plan_code:values.plan,p_status:values.status,p_price_amount:values.price,p_currency:sub.currency||"AOA",p_starts_at:sub.starts_at||new Date().toISOString(),p_expires_at:expires,p_payment_reference:values.payment||null});
  if(error){alert("Não foi possível actualizar: "+error.message);return}
  await loadEvents();
 }
