@@ -604,8 +604,8 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
       const raw = localStorage.getItem(CONFIG_KEY);
       if (raw) {
         const cfg = JSON.parse(raw);
-        if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(cfg.date || '')) cfg.date = '2026-11-27';
-        if (!/^\\d{2}:\\d{2}$/.test(cfg.time || '')) cfg.time = '16:00';
+        if (!(typeof cfg.date === 'string' && cfg.date.length === 10 && cfg.date[4] === '-' && cfg.date[7] === '-')) cfg.date = '2026-11-27';
+        if (!(typeof cfg.time === 'string' && cfg.time.length === 5 && cfg.time[2] === ':')) cfg.time = '16:00';
         return cfg;
       }
     } catch (e) {}
