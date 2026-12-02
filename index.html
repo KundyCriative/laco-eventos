@@ -334,6 +334,15 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
         </div>
 
         <div class="panel">
+          <div class="panel-head"><h3>Segurança da Conta</h3></div>
+          <div class="panel-body">
+            <p style="font-size:12px;color:var(--muted);margin-top:0;">Altere a palavra-passe inicial que recebeu da administração Laço. Utilize pelo menos 12 caracteres.</p>
+            <div class="field"><label for="accountNewPassword">Nova palavra-passe</label><input id="accountNewPassword" type="password" minlength="12" autocomplete="new-password" placeholder="Mínimo de 12 caracteres"></div>
+            <button class="btn btn-secondary" type="button" onclick="changeAccountPassword()">Actualizar palavra-passe</button>
+          </div>
+        </div>
+
+        <div class="panel">
           <div class="panel-head"><h3>Contingência e Salvaguarda</h3></div>
           <div class="panel-body" style="display:flex; gap:10px; flex-wrap:wrap;">
             <button class="btn btn-secondary" onclick="downloadBackupJson()">💾 Baixar Backup JSON</button>
@@ -1046,6 +1055,17 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
       setTimeout(() => closeModal('pdfWrapper'), 1000);
     });
   }
+
+  window.changeAccountPassword = async function() {
+    const field = document.getElementById('accountNewPassword');
+    const password = field.value;
+    if (password.length < 12) return showToast('A palavra-passe deve ter pelo menos 12 caracteres.', true);
+    if (!sb) return showToast('Serviço de autenticação indisponível.', true);
+    const { error } = await sb.auth.updateUser({ password });
+    if (error) return showToast('Não foi possível actualizar a palavra-passe: ' + error.message, true);
+    field.value = '';
+    showToast('Palavra-passe actualizada com sucesso.');
+  };
 
   // --- CONTINGÊNCIA EM PAPEL E EXPORTAÇÃO ---
   window.printContingencyList = function() {
