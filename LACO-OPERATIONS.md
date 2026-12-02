@@ -31,7 +31,7 @@ O painel Laço chama a Edge Function `laco-client-provision`:
 
 A função cria a conta Auth com `app_metadata.role=client`, cria o evento, associa o utilizador como `owner` e cria a subscrição como `pending`. Se a criação do evento falhar, elimina a conta recém-criada para não deixar um utilizador órfão.
 
-Entregar a palavra-passe inicial ao casal por canal privado. O painel não deve registar palavras-passe em notas, mensagens ou logs.
+Entregar a palavra-passe inicial ao casal por canal privado. O casal pode alterá-la na secção Segurança da Conta do seu painel. O painel não deve registar palavras-passe em notas, mensagens ou logs.
 
 ## Estados comerciais
 - `pending`: pagamento ainda não confirmado; configurações acessíveis, operações de convidados/portaria bloqueadas.
