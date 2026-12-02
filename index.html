@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#183b35">
-<title>Laço | Gestão de Casamentos</title>
+<title>Laço | Gestão de Eventos</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -189,7 +189,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
     <div class="brand">
       <div class="brand-mark" id="brandMonogram">K&amp;J</div>
       <div class="brand-name" id="brandTitle">Kiany &amp; Julieta</div>
-      <div class="brand-sub">Laço · Painel do Casal</div>
+      <div class="brand-sub">Laço · Painel do Evento</div>
     </div>
     <nav class="nav" aria-label="Navegação principal">
       <button class="active" data-view="dashboard">
@@ -219,7 +219,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
   <main class="main">
     <header class="topbar">
       <div>
-        <div class="topbar-label">Celebração de Casamento</div>
+        <div class="topbar-label" id="eventTypeLabel">Celebração</div>
         <h1 id="topTitle">Kiany &amp; Julieta</h1>
       </div>
       <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
@@ -323,7 +323,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
         <div class="panel">
           <div class="panel-head"><h3>Dados Oficiais da Celebração</h3></div>
           <div class="panel-body">
-            <div class="field"><label for="cfgTitle">Nomes dos Noivos (separados por &amp;)</label><input id="cfgTitle" value="Kiany &amp; Julieta"></div>
+            <div class="field"><label for="cfgEventType">Tipo de evento</label><select id="cfgEventType" disabled><option value="wedding">Casamento</option><option value="engagement">Noivado</option><option value="birthday">Aniversário</option></select></div><div class="field"><label for="cfgTitle" id="cfgTitleLabel">Nomes do casal (separados por &amp;)</label><input id="cfgTitle" value="Kiany &amp; Julieta"></div><div class="field" id="cfgAgeField" hidden><label for="cfgAge">Idade comemorada</label><input id="cfgAge" type="number" min="1" max="120" step="1" placeholder="Ex.: 30"></div>
             <div class="field"><label for="cfgDate">Data</label><input id="cfgDate" type="date" value="2026-11-27"></div>
             <div class="field"><label for="cfgTime">Hora</label><input id="cfgTime" type="time" value="16:00"></div>
             <div class="field"><label for="cfgVenue">Local do Salão / Endereço</label><input id="cfgVenue" value="Espaço Luanda, Talatona"></div><div class="field"><label for="cfgMessage">Mensagem do convite</label><textarea id="cfgMessage" rows="3" placeholder="Ex.: Temos a alegria de convidar-vos para celebrar connosco..."></textarea></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;"><div class="field"><label for="cfgPrimary">Cor principal</label><input id="cfgPrimary" type="color" value="#183b35"></div><div class="field"><label for="cfgAccent">Cor de destaque</label><input id="cfgAccent" type="color" value="#c5a56b"></div></div>
@@ -625,11 +625,11 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
         return cfg;
       }
     } catch (e) {}
-    return { title: 'Kiany & Julieta', date: '2026-11-27', time: '16:00', venue: 'Espaço Luanda, Talatona', message:'', theme:{primary:'#183b35',accent:'#c5a56b'}, pin: '2026' };
+    return { title: 'Kiany & Julieta', eventType:'wedding', age:'', date: '2026-11-27', time: '16:00', venue: 'Espaço Luanda, Talatona', message:'', theme:{primary:'#183b35',accent:'#c5a56b'}, pin: '2026' };
   }
   function loadStoredConfig() {
     if (!legacyMode && activeEvent) return {
-      title: activeEvent.invite_title || `${activeEvent.couple_one} & ${activeEvent.couple_two}`,
+      title: activeEvent.invite_title || (activeEvent.event_type === 'birthday' ? `Aniversário de ${activeEvent.couple_one}` : `${activeEvent.couple_one} & ${activeEvent.couple_two}`), eventType:activeEvent.event_type || 'wedding', age:activeEvent.celebrant_age || '',
       date: activeEvent.event_date || '', time: String(activeEvent.event_time || '').slice(0,5),
       venue: activeEvent.venue_name || '', message:activeEvent.invite_message || '', theme:activeEvent.theme || {}, pin: defaultLegacyConfig().pin || '2026'
     };
@@ -651,7 +651,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
     if (!user) throw new Error('Sessão expirada. Entre novamente.');
     currentUserRole = user.app_metadata?.role || currentUserRole;
     const { data, error } = await sb.from('event_members')
-      .select('event_id,role,events(id,slug,couple_one,couple_two,event_date,event_time,venue_name,venue_address,city,invite_title,invite_message,theme,status,event_subscriptions(status,starts_at,expires_at))')
+      .select('event_id,role,events(id,slug,event_type,celebrant_age,couple_one,couple_two,event_date,event_time,venue_name,venue_address,city,invite_title,invite_message,theme,status,event_subscriptions(status,starts_at,expires_at))')
       .eq('user_id', user.id);
     if (error) {
       if (currentUserRole === 'admin') { legacyMode = true; activeEvent = null; guestsCacheKey = GUESTS_CACHE_KEY; return; }
@@ -660,13 +660,13 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
     const memberships = (data || []).filter(x => x.events);
     if (!memberships.length) {
       if (currentUserRole === 'admin') { legacyMode = true; activeEvent = null; guestsCacheKey = GUESTS_CACHE_KEY; return; }
-      throw new Error('Esta conta ainda não está associada a um casamento. Contacte a Laço.');
+      throw new Error('Esta conta ainda não está associada a um evento. Contacte a Laço.');
     }
     const selected = memberships.find(x => x.role === 'owner' || x.role === 'admin') || memberships[0];
     activeEvent = selected.events; activeEventRole = selected.role; legacyMode = false;
     activeSubscription = Array.isArray(activeEvent.event_subscriptions) ? activeEvent.event_subscriptions[0] : activeEvent.event_subscriptions;
     guestsCacheKey = `${GUESTS_CACHE_KEY}:${activeEvent.id}`;
-    if (activeEvent.status === 'suspended' || activeEvent.status === 'archived') throw new Error('Este casamento está suspenso ou arquivado. Contacte a administração Laço.');
+    if (activeEvent.status === 'suspended' || activeEvent.status === 'archived') throw new Error('Este evento está suspenso ou arquivado. Contacte a administração Laço.');
     if (currentUserRole === 'admin' || currentUserRole === 'platform_admin') {
       const adminLink = document.getElementById('platformAdminLink'); if (adminLink) adminLink.style.display = 'inline-flex';
     }
@@ -674,7 +674,14 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
   }
 
   function applyConfigToInterface(cfg) {
-    const title = cfg.title || 'Kiany & Julieta';
+    const title = cfg.title || 'O nosso evento';
+    const eventType = cfg.eventType || activeEvent?.event_type || 'wedding';
+    const typeLabels = {wedding:'Casamento',engagement:'Noivado',birthday:'Aniversário'};
+    document.getElementById('eventTypeLabel').textContent = typeLabels[eventType] || 'Evento';
+    document.getElementById('cfgEventType').value = eventType;
+    document.getElementById('cfgTitleLabel').textContent = eventType === 'birthday' ? 'Nome do aniversariante' : 'Nomes do casal (separados por &)';
+    document.getElementById('cfgAgeField').hidden = eventType !== 'birthday';
+    document.getElementById('cfgAge').value = cfg.age || '';
     document.getElementById('brandTitle').textContent = title;
     document.getElementById('topTitle').textContent = title;
     document.title = 'Painel de Gestão | ' + title;
@@ -702,12 +709,13 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
 
   window.saveEventConfig = function() {
     requireAdmin(async () => {
-      const cfg = { title:document.getElementById('cfgTitle').value.trim(), date:document.getElementById('cfgDate').value, time:document.getElementById('cfgTime').value, venue:document.getElementById('cfgVenue').value.trim(), message:document.getElementById('cfgMessage').value.trim(), theme:{primary:document.getElementById('cfgPrimary').value,accent:document.getElementById('cfgAccent').value}, pin:document.getElementById('cfgPin').value.trim() || '2026' };
-      if (!cfg.title || !cfg.title.includes('&') || !cfg.date || !cfg.time || !cfg.venue) return showToast('Preencha os dois nomes separados por &, data, hora e local.', true);
+      const cfg = { title:document.getElementById('cfgTitle').value.trim(), eventType:activeEvent?.event_type || 'wedding', age:document.getElementById('cfgAge').value ? Number(document.getElementById('cfgAge').value) : null, date:document.getElementById('cfgDate').value, time:document.getElementById('cfgTime').value, venue:document.getElementById('cfgVenue').value.trim(), message:document.getElementById('cfgMessage').value.trim(), theme:{primary:document.getElementById('cfgPrimary').value,accent:document.getElementById('cfgAccent').value}, pin:document.getElementById('cfgPin').value.trim() || '2026' };
+      if (!cfg.title || (cfg.eventType !== 'birthday' && !cfg.title.includes('&')) || !cfg.date || !cfg.time || !cfg.venue) return showToast(cfg.eventType === 'birthday' ? 'Preencha o nome do aniversariante, data, hora e local.' : 'Preencha os dois nomes separados por &, data, hora e local.', true);
+      if (cfg.eventType === 'birthday' && cfg.age !== null && (!Number.isInteger(cfg.age) || cfg.age < 1 || cfg.age > 120)) return showToast('A idade comemorada deve estar entre 1 e 120.', true);
       if (!legacyMode && activeEvent) {
-        const names = cfg.title.split('&').map(x => x.trim());
-        if (names.length !== 2 || !names[0] || !names[1]) return showToast('Indique exactamente os dois nomes separados por &.', true);
-        const payload = { couple_one:names[0], couple_two:names[1], invite_title:cfg.title, event_date:cfg.date, event_time:cfg.time, venue_name:cfg.venue, invite_message:cfg.message, theme:cfg.theme, updated_at:new Date().toISOString() };
+        const names = cfg.eventType === 'birthday' ? [cfg.title, ''] : cfg.title.split('&').map(x => x.trim());
+        if (!names[0] || (cfg.eventType !== 'birthday' && (names.length !== 2 || !names[1]))) return showToast('Indique os nomes necessários para este evento.', true);
+        const payload = { couple_one:names[0], couple_two:names[1] || '', celebrant_age:cfg.eventType === 'birthday' ? cfg.age : null, invite_title:cfg.eventType === 'birthday' ? `Aniversário de ${names[0]}` : cfg.title, event_date:cfg.date, event_time:cfg.time, venue_name:cfg.venue, invite_message:cfg.message, theme:cfg.theme, updated_at:new Date().toISOString() };
         const { data, error } = await sb.from('events').update(payload).eq('id', activeEvent.id).select().single();
         if (error) return showToast('Não foi possível guardar na nuvem: ' + error.message, true);
         activeEvent = { ...activeEvent, ...data };
@@ -717,7 +725,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
         showToast('Definições guardadas neste navegador. A sincronização por casamento será activada após a migração Laço.');
         return;
       }
-      applyConfigToInterface(cfg); showToast('Definições do casamento guardadas na nuvem.');
+      applyConfigToInterface(cfg); showToast('Definições do evento guardadas na nuvem.');
     });
   };
 
