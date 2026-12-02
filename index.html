@@ -525,11 +525,17 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
         throw new Error('Esta conta não tem acesso ao painel do casal.');
       }
       currentUserRole = role;
+      if (role === 'admin' || role === 'platform_admin') document.getElementById('platformAdminLink').style.display = 'inline-flex';
+      await loadActiveEvent();
       document.body.classList.add('auth-ready');
       document.getElementById('authGate').style.display='none';
-      await loadActiveEvent();
       await loadData();
-    } catch(e) { errorBox.textContent=e.message||'Não foi possível entrar.'; }
+    } catch(e) {
+      try { await sb.auth.signOut(); } catch (_) {}
+      document.body.classList.remove('auth-ready');
+      document.getElementById('authGate').style.display='flex';
+      errorBox.textContent=e.message||'Não foi possível entrar.';
+    }
     finally { button.disabled=false; button.textContent='Entrar'; }
   }
   window.signInApp=signInApp;
@@ -541,9 +547,10 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
       const role=session?.user?.app_metadata?.role;
       if(session && ['admin','platform_admin','client'].includes(role)) {
         currentUserRole = role;
+        if (role === 'admin' || role === 'platform_admin') document.getElementById('platformAdminLink').style.display = 'inline-flex';
+        await loadActiveEvent();
         document.body.classList.add('auth-ready');
         document.getElementById('authGate').style.display='none';
-        await loadActiveEvent();
         await loadData();
       } else if(session) {
         await sb.auth.signOut();
