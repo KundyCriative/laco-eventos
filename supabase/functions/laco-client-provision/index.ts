@@ -44,6 +44,61 @@ Deno.serve(async (request: Request) => {
 
   let body: Record<string, unknown>;
   try { body = await request.json(); } catch { return reply(request, 400, { error: "Pedido inválido." }); }
+  if (body.action === "list-existing-clients") {
+    const clients: { email: string }[] = [];
+    for (let page = 1; page <= 20; page++) {
+      const { data, error } = await serviceClient.auth.admin.listUsers({ page, perPage: 1000 });
+      if (error) return reply(request, 500, { error: "Não foi possível carregar os clientes." });
+      const users = data.users || [];
+      for (const user of users) {
+        const userRole = user.app_metadata?.role;
+        if (user.email && userRole !== "admin" && userRole !== "platform_admin") {
+          clients.push({ email: user.email });
+        }
+      }
+      if (users.length < 1000) break;
+    }
+    return reply(request, 200, { success: true, clients: clients.sort((a,b) => a.email.localeCompare(b.email)) });
+  }
+
+  if (body.action === "create-event-existing") {
+    const email = String(body.email ?? "").trim().toLowerCase();
+    const slug = String(body.slug ?? "").trim().toLowerCase();
+    const first = String(body.couple_one ?? "").trim();
+    const second = String(body.couple_two ?? "").trim();
+    const eventType = String(body.event_type ?? "wedding").trim();
+    const celebrantAge = body.celebrant_age == null || body.celebrant_age === "" ? null : Number(body.celebrant_age);
+    const plan = String(body.plan_code ?? "starter").trim();
+    const price = Number(body.price_amount ?? 0);
+    const currency = String(body.currency ?? "AOA").trim().toUpperCase();
+    const expires = body.expires_at ? String(body.expires_at) : null;
+    if (!email.includes("@") || !/^[a-z0-9-]{3,48}$/.test(slug) || !first ||
+        (eventType !== "birthday" && !second) || !["wedding","engagement","birthday"].includes(eventType) ||
+        !Number.isFinite(price) || price < 0 || !["AOA","USD","EUR"].includes(currency) ||
+        (eventType === "birthday" && celebrantAge !== null && (!Number.isInteger(celebrantAge) || celebrantAge < 1 || celebrantAge > 120))) {
+      return reply(request, 400, { error: "Email, endereço, nomes, tipo de evento e preço devem ser válidos." });
+    }
+    let existingUser: { id: string; email?: string } | null = null;
+    for (let page = 1; page <= 20 && !existingUser; page++) {
+      const { data, error } = await serviceClient.auth.admin.listUsers({ page, perPage: 1000 });
+      if (error) return reply(request, 500, { error: "Não foi possível validar a conta do cliente." });
+      existingUser = (data.users || []).find(user => user.email?.toLowerCase() === email) || null;
+      if ((data.users || []).length < 1000) break;
+    }
+    if (!existingUser) return reply(request, 404, { error: "Não existe uma conta com este email. Nenhuma conta foi criada." });
+    if (["admin","platform_admin"].includes(String((existingUser as any).app_metadata?.role || ""))) {
+      return reply(request, 400, { error: "Selecciona uma conta de cliente, não uma conta administrativa." });
+    }
+    const { data: eventId, error: eventError } = await userClient.rpc("platform_create_event", {
+      p_owner_user_id: existingUser.id,
+      p_slug: slug, p_couple_one: first, p_couple_two: second,
+      p_plan_code: plan, p_price_amount: price, p_currency: currency, p_expires_at: expires,
+      p_event_type: eventType, p_celebrant_age: eventType === "birthday" ? celebrantAge : null,
+    });
+    if (eventError || !eventId) return reply(request, 400, { error: eventError?.message || "Não foi possível criar o evento." });
+    return reply(request, 201, { success: true, event_id: eventId, email, slug, message: "Evento criado para a conta existente." });
+  }
+
   if (body.action !== "create-couple") return reply(request, 400, { error: "Operação desconhecida." });
 
   const email = String(body.email ?? "").trim().toLowerCase();
