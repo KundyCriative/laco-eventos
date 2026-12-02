@@ -18,8 +18,9 @@ A primeira versão da interface Laço foi publicada em produção no domínio `h
 4. Edge Function `laco-client-provision` publicada e confirmada ACTIVE, versão 1, `verify_jwt=true`.
 5. Verificação pós-migração: 1 evento Kiany & Julieta, 1 membro owner, 1 subscrição Founder, 41 convidados, 0 check-ins e 0 registos sem `event_id`.
 6. Teste RLS em contexto `authenticated`: o proprietário vê 1 evento e 41 convidados; um utilizador sem associação vê 0 eventos, 0 convidados e recebe `false` em `can_access_event`.
-7. Teste de ponta a ponta com duas contas e dois casamentos, incluindo criação de casal pela Edge Function e check-in, continua pendente.
-8. Validar owner/gate, estados de subscrição e experiência móvel antes de remover o Draft do PR #5.
+7. RPC de check-in validada sem escrita: o proprietário autenticado enviou um token de teste inexistente e recebeu `reason=not_found`, confirmando a passagem pela autorização do evento sem criar registos.
+8. Teste de ponta a ponta com duas contas e dois casamentos, incluindo criação de casal pela Edge Function e check-in válido, continua pendente.
+9. Validar owner/gate, estados de subscrição e experiência móvel antes de remover o Draft do PR #5.
 
 ## Criar um cliente
 O painel Laço chama a Edge Function `laco-client-provision`:
