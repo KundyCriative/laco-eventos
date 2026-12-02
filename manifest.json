@@ -1,8 +1,8 @@
 {
-  "name": "Portaria | Kiany & Julieta",
-  "short_name": "Portaria K&J",
-  "description": "Sistema de validação e controlo de portaria em tempo real",
-  "start_url": "/portaria.html",
+  "name": "Laço | Gestão de Casamentos",
+  "short_name": "Laço",
+  "description": "Plataforma de convites, convidados e portaria para casamentos",
+  "start_url": "/index.html",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
