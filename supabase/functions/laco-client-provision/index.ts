@@ -46,11 +46,13 @@ Deno.serve(async (request: Request) => {
   const slug = String(body.slug ?? "").trim().toLowerCase();
   const first = String(body.couple_one ?? "").trim();
   const second = String(body.couple_two ?? "").trim();
+  const eventType = String(body.event_type ?? "wedding").trim();
+  const celebrantAge = body.celebrant_age == null || body.celebrant_age === "" ? null : Number(body.celebrant_age);
   const plan = String(body.plan_code ?? "starter").trim();
   const price = Number(body.price_amount ?? 0);
   const currency = String(body.currency ?? "AOA").trim().toUpperCase();
   const expires = body.expires_at ? String(body.expires_at) : null;
-  if (!email.includes("@") || password.length < 12 || !/^[a-z0-9-]{3,48}$/.test(slug) || !first || !second ||
+  if (!email.includes("@") || password.length < 12 || !/^[a-z0-9-]{3,48}$/.test(slug) || !first || (eventType !== "birthday" && !second) || !["wedding","engagement","birthday"].includes(eventType) ||
       !Number.isFinite(price) || price < 0 || !["AOA", "USD", "EUR"].includes(currency)) {
     return reply(request, 400, { error: "Email, palavra-passe (mínimo 12 caracteres), nomes, endereço e preço devem ser válidos." });
   }
@@ -66,6 +68,7 @@ Deno.serve(async (request: Request) => {
     p_owner_user_id: created.user.id,
     p_slug: slug, p_couple_one: first, p_couple_two: second,
     p_plan_code: plan, p_price_amount: price, p_currency: currency, p_expires_at: expires,
+    p_event_type: eventType, p_celebrant_age: eventType === "birthday" ? celebrantAge : null,
   });
   if (eventError || !eventId) {
     await serviceClient.auth.admin.deleteUser(created.user.id);
