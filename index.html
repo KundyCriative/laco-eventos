@@ -547,7 +547,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
       const role=session?.user?.app_metadata?.role;
       if(session && ['admin','platform_admin','client'].includes(role)) {
         currentUserRole = role;
-        if (role === 'admin' || role === 'platform_admin') document.getElementById('platformAdminLink').style.display = 'inline-flex';
+        if (role === 'admin' || role === 'platform_admin') { document.getElementById('platformAdminLink').style.display = 'inline-flex'; document.getElementById('mobileAdminLink').style.display = 'flex'; }
         await loadActiveEvent();
         document.body.classList.add('auth-ready');
         document.getElementById('authGate').style.display='none';
