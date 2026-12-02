@@ -74,3 +74,7 @@ A plataforma suporta três tipos de evento no mesmo modelo multi-tenant:
 - `birthday` — Aniversário, com o nome do aniversariante e idade opcional (1–120).
 
 A tabela `events` contém `event_type` (default `wedding`) e `celebrant_age` (opcional). A migração preserva eventos existentes e classifica-os como casamento por omissão. O painel de administração permite escolher o tipo ao criar o evento; o painel do evento e a portaria apresentam títulos adequados. Convidados, subscrições, RLS e check-in continuam partilhados e isolados por `event_id`. A função `platform_create_event` mantém compatibilidade com o provisionamento anterior através de valores predefinidos, e o painel aplica os detalhes específicos do tipo após a criação da conta.
+
+
+## Implementação dos tipos de evento (02-12-2026)
+O esquema de produção inclui `events.event_type` (`wedding`, `engagement`, `birthday`) e `events.celebrant_age`. Os eventos existentes mantêm `wedding` por omissão. O painel administrativo cria a conta através da Edge Function existente e, em seguida, chama a RPC protegida `platform_set_event_type` para aplicar o tipo escolhido; esta RPC valida o papel global e os campos antes de actualizar o evento. A idade comemorada é opcional e pode ser actualizada pelo proprietário do evento. A RPC `platform_create_event` foi actualizada com parâmetros opcionais e o overload legado foi removido para evitar ambiguidades, mantendo compatibilidade com a Edge Function actualmente publicada.
