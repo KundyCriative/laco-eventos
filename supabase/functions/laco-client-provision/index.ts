@@ -1,10 +1,15 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const configuredOrigin = Deno.env.get("LACO_ALLOWED_ORIGIN") || "https://kiany-julieta.vercel.app";
+const configuredOrigin = Deno.env.get("LACO_ALLOWED_ORIGIN") || "https://laco-eventos.vercel.app";
+const allowedOrigins = new Set([
+  configuredOrigin,
+  "https://laco-eventos.vercel.app",
+  "https://kiany-julieta.vercel.app",
+]);
 function corsFor(request: Request) {
   const origin = request.headers.get("Origin") || configuredOrigin;
-  const allowed = origin === configuredOrigin || origin.endsWith(".vercel.app") && origin.startsWith("https://");
+  const allowed = allowedOrigins.has(origin);
   return {
     "Access-Control-Allow-Origin": allowed ? origin : configuredOrigin,
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
