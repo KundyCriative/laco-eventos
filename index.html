@@ -323,7 +323,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
         <div class="panel">
           <div class="panel-head"><h3>Dados Oficiais da Celebração</h3></div>
           <div class="panel-body">
-            <div class="field"><label for="cfgTitle">Nomes dos Noivos</label><input id="cfgTitle" value="Kiany &amp; Julieta"></div>
+            <div class="field"><label for="cfgTitle">Nomes dos Noivos (separados por &amp;)</label><input id="cfgTitle" value="Kiany &amp; Julieta"></div>
             <div class="field"><label for="cfgDate">Data</label><input id="cfgDate" type="date" value="2026-11-27"></div>
             <div class="field"><label for="cfgTime">Hora</label><input id="cfgTime" type="time" value="16:00"></div>
             <div class="field"><label for="cfgVenue">Local do Salão / Endereço</label><input id="cfgVenue" value="Espaço Luanda, Talatona"></div><div class="field"><label for="cfgMessage">Mensagem do convite</label><textarea id="cfgMessage" rows="3" placeholder="Ex.: Temos a alegria de convidar-vos para celebrar connosco..."></textarea></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;"><div class="field"><label for="cfgPrimary">Cor principal</label><input id="cfgPrimary" type="color" value="#183b35"></div><div class="field"><label for="cfgAccent">Cor de destaque</label><input id="cfgAccent" type="color" value="#c5a56b"></div></div>
@@ -554,6 +554,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
   window.signOutApp = async function() {
     if (!confirm("Terminar a sessão neste dispositivo? A cache local de convidados será apagada.")) return;
     try { if (sb) await sb.auth.signOut(); } catch (e) { console.warn("Falha ao terminar sessão remota:", e); }
+    localStorage.removeItem(guestsCacheKey);
     localStorage.removeItem(GUESTS_CACHE_KEY);
     sessionStorage.removeItem("KJ_ADMIN_AUTHORIZED");
     guests = [];
@@ -598,8 +599,16 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
 
   // --- CONTEXTO DO CASAMENTO E DEFINIÇÕES ---
   function defaultLegacyConfig() {
-    try { const raw = localStorage.getItem(CONFIG_KEY); if (raw) return JSON.parse(raw); } catch (e) {}
-    return { title: 'Kiany & Julieta', date: '2026-11-27', time: '16:00', venue: 'Espaço Luanda, Talatona', pin: '2026' };
+    try {
+      const raw = localStorage.getItem(CONFIG_KEY);
+      if (raw) {
+        const cfg = JSON.parse(raw);
+        if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(cfg.date || '')) cfg.date = '2026-11-27';
+        if (!/^\\d{2}:\\d{2}$/.test(cfg.time || '')) cfg.time = '16:00';
+        return cfg;
+      }
+    } catch (e) {}
+    return { title: 'Kiany & Julieta', date: '2026-11-27', time: '16:00', venue: 'Espaço Luanda, Talatona', message:'', theme:{primary:'#183b35',accent:'#c5a56b'}, pin: '2026' };
   }
   function loadStoredConfig() {
     if (!legacyMode && activeEvent) return {
@@ -700,7 +709,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
         const { data, error } = await query;
         if (!error && Array.isArray(data)) {
           guests = data;
-          try { localStorage.setItem(GUESTS_CACHE_KEY, JSON.stringify(data)); } catch(e){}
+          try { localStorage.setItem(guestsCacheKey, JSON.stringify(data)); } catch(e){}
           if (pill) { pill.className = 'local-pill'; pill.textContent = '● Nuvem Conectada'; }
           renderAll();
           return;
@@ -711,7 +720,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
     }
 
     try {
-      const local = localStorage.getItem(GUESTS_CACHE_KEY);
+      const local = localStorage.getItem(guestsCacheKey);
       guests = local ? JSON.parse(local) : [];
     } catch(e) { guests = []; }
 
@@ -928,7 +937,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
         showToast('Convidado registado com sucesso.');
       }
 
-      try { localStorage.setItem(GUESTS_CACHE_KEY, JSON.stringify(guests)); } catch(e){}
+      try { localStorage.setItem(guestsCacheKey, JSON.stringify(guests)); } catch(e){}
       closeModal('guestModal');
       renderAll();
     } catch (err) {
@@ -953,7 +962,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
         if (error) throw error;
       }
       guests = guests.filter(x => x.id !== id);
-      try { localStorage.setItem(GUESTS_CACHE_KEY, JSON.stringify(guests)); } catch(e){}
+      try { localStorage.setItem(guestsCacheKey, JSON.stringify(guests)); } catch(e){}
       renderAll();
       showToast('Convidado eliminado.');
     } catch (err) {
