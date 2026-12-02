@@ -467,6 +467,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
   let pendingAdminCallback = null;
   let activeEvent = null;
   let activeEventRole = null;
+  let activeSubscription = null;
   let currentUserRole = null;
   let legacyMode = true;
   let guestsCacheKey = GUESTS_CACHE_KEY;
@@ -634,7 +635,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
     if (!user) throw new Error('Sessão expirada. Entre novamente.');
     currentUserRole = user.app_metadata?.role || currentUserRole;
     const { data, error } = await sb.from('event_members')
-      .select('event_id,role,events(id,slug,couple_one,couple_two,event_date,event_time,venue_name,venue_address,city,invite_title,invite_message,theme,status)')
+      .select('event_id,role,events(id,slug,couple_one,couple_two,event_date,event_time,venue_name,venue_address,city,invite_title,invite_message,theme,status,event_subscriptions(status,expires_at))')
       .eq('user_id', user.id);
     if (error) {
       if (currentUserRole === 'admin') { legacyMode = true; activeEvent = null; guestsCacheKey = GUESTS_CACHE_KEY; return; }
@@ -647,6 +648,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
     }
     const selected = memberships.find(x => x.role === 'owner' || x.role === 'admin') || memberships[0];
     activeEvent = selected.events; activeEventRole = selected.role; legacyMode = false;
+    activeSubscription = Array.isArray(activeEvent.event_subscriptions) ? activeEvent.event_subscriptions[0] : activeEvent.event_subscriptions;
     guestsCacheKey = `${GUESTS_CACHE_KEY}:${activeEvent.id}`;
     if (activeEvent.status === 'suspended' || activeEvent.status === 'archived') throw new Error('Este casamento está suspenso ou arquivado. Contacte a administração Laço.');
     if (currentUserRole === 'admin' || currentUserRole === 'platform_admin') {
@@ -701,6 +703,12 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
   // --- CARREGAMENTO DE DADOS ---
   window.loadData = async function() {
     const pill = document.getElementById('syncPill');
+    if (!legacyMode && activeEvent && (!activeSubscription || !['active','trial'].includes(activeSubscription.status) || (activeSubscription.expires_at && new Date(activeSubscription.expires_at) <= new Date()))) {
+      guests = [];
+      if (pill) { pill.className = 'local-pill offline'; pill.textContent = '● Acesso pendente / expirado'; }
+      renderAll();
+      return;
+    }
 
     if (sb && navigator.onLine) {
       try {
