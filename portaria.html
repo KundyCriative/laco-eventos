@@ -107,6 +107,36 @@ button { cursor: pointer; }
 }
 .notice.show { display: block; animation: appear .2s ease-out; }
 @keyframes appear { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+/* Laço gate UI refinement — touch-first responsive scanning */
+html { scroll-behavior: smooth; }
+body { -webkit-font-smoothing: antialiased; }
+button, a, input { -webkit-tap-highlight-color: transparent; }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.btn { min-height: 44px; }
+.field-input { min-height: 48px; font-size: 16px; }
+.container { width: min(100%, 540px); }
+.scanner-viewport { min-height: clamp(220px,42vh,360px); }
+#reader video { max-height: 54vh; }
+.scan-result, .search-box, .scanner-card { box-shadow: 0 6px 20px rgba(20,46,41,.08); }
+@media (max-width: 600px) {
+  .header { padding: 13px 14px; gap: 10px; }
+  .brand-title { font-size: 19px; line-height: 1.2; }
+  .header > * { min-width: 0; }
+  .container { padding: 12px 10px calc(20px + env(safe-area-inset-bottom)); }
+  .scanner-card { padding: 12px; border-radius: 12px; }
+  .scanner-viewport { min-height: 230px; }
+  .pwa-banner { align-items: flex-start; flex-wrap: wrap; }
+  .pwa-banner .btn, .scanner-card .btn, .search-box .btn { width: 100%; }
+  .search-box { padding: 13px; }
+  .scan-result { padding: 15px; overflow-wrap: anywhere; }
+  .notice { left: 10px; right: 10px; bottom: calc(12px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 360px) {
+  .container { padding-left: 8px; padding-right: 8px; }
+  .scanner-card { padding: 10px; }
+}
+
 </style>
 </head>
 <body>
