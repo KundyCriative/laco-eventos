@@ -1,6 +1,6 @@
 /* Shell estático versionado. Não armazenar respostas de API ou dados pessoais em cache. */
-const CACHE_NAME = 'kj-wedding-shell-v2';
-const APP_SHELL = ['./', './index.html', './portaria.html', './manifest.json', './icon.svg'];
+const CACHE_NAME = 'laco-wedding-shell-v3';
+const APP_SHELL = ['./', './index.html', './portaria.html', './laco-admin.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
