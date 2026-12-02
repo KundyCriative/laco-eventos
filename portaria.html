@@ -313,7 +313,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
     if (!user) throw new Error('Sessão expirada. Entre novamente.');
     const role = user.app_metadata?.role;
     const { data, error } = await sb.from('event_members')
-      .select('event_id,role,events(id,slug,couple_one,couple_two,status,event_subscriptions(status,starts_at,expires_at))')
+      .select('event_id,role,events(id,slug,couple_one,couple_two,status)')
       .eq('user_id', user.id);
     if (error) {
       if (role === 'admin' || role === 'gate') { legacyMode = true; activeEventId = null; return; }
@@ -327,8 +327,9 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
     const selected = memberships.find(x => x.role === 'gate') || memberships.find(x => x.role === 'owner' || x.role === 'admin') || memberships[0];
     activeEvent = selected.events; activeEventId = selected.event_id; legacyMode = false;
     guestCacheKey = `PORTARIA_CACHE_GUESTS:${activeEventId}`;
-    const subscription = Array.isArray(activeEvent.event_subscriptions) ? activeEvent.event_subscriptions[0] : activeEvent.event_subscriptions;
-    if (activeEvent.status !== 'active' || !subscription || !['active','trial'].includes(subscription.status) || (subscription.starts_at && new Date(subscription.starts_at) > new Date()) || (subscription.expires_at && new Date(subscription.expires_at) <= new Date())) throw new Error('Este casamento não tem um acesso activo para utilizar a portaria.');
+    if (activeEvent.status !== 'active') throw new Error('Este casamento está inactivo. Contacte a administração Laço.');
+    const { data: canAccess, error: accessError } = await sb.rpc('can_access_event', { p_event_id: activeEventId });
+    if (accessError || canAccess !== true) throw new Error('Este casamento não tem um acesso activo para utilizar a portaria.');
     const title = `${activeEvent.couple_one} & ${activeEvent.couple_two}`;
     document.getElementById('eventBrandTitle').textContent = title;
     document.title = `Portaria | ${title}`;
