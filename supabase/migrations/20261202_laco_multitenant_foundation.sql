@@ -44,7 +44,6 @@ create table if not exists public.event_subscriptions (
   starts_at timestamptz,
   expires_at timestamptz,
   payment_reference text,
-  admin_notes text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -140,7 +139,8 @@ alter table public.checkin_logs enable row level security;
 
 revoke all on public.events, public.event_members, public.event_subscriptions,
   public.guests, public.checkin_logs from anon, public;
-grant select, update on public.events to authenticated;
+grant select on public.events to authenticated;
+grant update (couple_one, couple_two, event_date, event_time, venue_name, venue_address, city, timezone, invite_title, invite_message, theme, updated_at) on public.events to authenticated;
 grant select on public.event_members, public.event_subscriptions to authenticated;
 grant select, insert, update, delete on public.guests to authenticated;
 grant select on public.checkin_logs to authenticated;
@@ -177,6 +177,8 @@ using (
   or (auth.jwt() -> 'app_metadata' ->> 'role') = 'platform_admin'
 );
 
+drop policy if exists guests_admin_all on public.guests;
+drop policy if exists guests_gate_read on public.guests;
 drop policy if exists guests_event_admin_all on public.guests;
 create policy guests_event_admin_all on public.guests
 for all to authenticated
@@ -197,6 +199,7 @@ using (
   or (auth.jwt() -> 'app_metadata' ->> 'role') = 'platform_admin'
 );
 
+drop policy if exists checkin_logs_admin_read on public.checkin_logs;
 drop policy if exists checkin_logs_event_read on public.checkin_logs;
 create policy checkin_logs_event_read on public.checkin_logs
 for select to authenticated
