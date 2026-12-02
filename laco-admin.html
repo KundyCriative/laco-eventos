@@ -104,7 +104,7 @@ $("createForm").addEventListener("submit",async e=>{e.preventDefault();message("
  if(data?.error)throw new Error(data.error);
  const type=$("eventType").value;const first=$("coupleOne").value.trim();const second=type==="birthday"?"":$("coupleTwo").value.trim();
  const title=type==="birthday"?`Aniversário de ${first}`:type==="engagement"?`${first} & ${second} — Noivado`:`${first} & ${second}`;
- const {error:detailsError}=await sb.from("events").update({event_type:type,celebrant_age:type==="birthday"&&$("celebrantAge").value?Number($("celebrantAge").value):null,couple_one:first,couple_two:second,invite_title:title}).eq("id",data.event_id);
+ const {error:detailsError}=await sb.rpc("platform_set_event_type",{p_event_id:data.event_id,p_event_type:type,p_celebrant_age:type==="birthday"&&$("celebrantAge").value?Number($("celebrantAge").value):null,p_couple_one:first,p_couple_two:second});
  if(detailsError)throw new Error("A conta foi criada, mas não foi possível aplicar o tipo de evento. Contacta o suporte antes de entregar o acesso: "+detailsError.message);
  alert("Conta e evento criados. O acesso fica pendente até confirmares o pagamento. ID do evento: "+data.event_id);
  $("createForm").reset();$("price").value="0";await loadEvents();
