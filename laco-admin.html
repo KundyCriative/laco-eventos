@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="pt-AO">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#183b35"><title>Laço | Administração da Plataforma</title>
+<style>
+:root{--green:#183b35;--green2:#24544a;--gold:#c5a56b;--ink:#20342d;--muted:#66766f;--bg:#f6f5ef;--paper:#fffefa;--line:#e4e4dc;--red:#a33d37}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:var(--green);color:white;padding:20px max(18px,calc((100% - 1120px)/2));display:flex;justify-content:space-between;align-items:center;gap:16px}
+.brand{font:600 28px Georgia,serif}.sub{color:#d6dfda;font-size:11px;letter-spacing:.14em;text-transform:uppercase}
+main{max-width:1120px;margin:auto;padding:28px 18px 70px}.card{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:22px;margin-bottom:18px}
+h1,h2{margin:0 0 8px}h1{font:500 34px Georgia,serif}h2{font-size:17px;color:var(--green)}
+p{color:var(--muted);margin:6px 0 14px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+label{display:block;font-size:12px;font-weight:700;margin:10px 0 5px}input,select{width:100%;padding:11px;border:1px solid var(--line);border-radius:7px;background:white;font:inherit;color:var(--ink)}
+button{border:0;border-radius:7px;padding:11px 15px;background:var(--green);color:white;font-weight:700;cursor:pointer}button.secondary{background:#eee9dc;color:var(--ink)}button:disabled{opacity:.55;cursor:wait}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}.error{color:var(--red);min-height:20px}.notice{padding:10px 12px;border-radius:8px;background:#edf5ef;color:#286345;margin:12px 0}
+.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:720px}th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:11px;color:var(--muted);text-transform:uppercase}
+.pill{display:inline-block;border-radius:99px;padding:3px 8px;background:#eee9dc;font-size:11px;font-weight:700}.pill.active,.pill.trial{background:#e6f3e8;color:#286345}.pill.suspended,.pill.expired,.pill.cancelled{background:#fae9e7;color:#9a3832}
+.hidden{display:none!important}.muted{font-size:12px;color:var(--muted)}
+@media(max-width:640px){header{padding:16px;align-items:flex-start}.brand{font-size:24px}.grid{grid-template-columns:1fr}main{padding:18px 12px 50px}.card{padding:16px}h1{font-size:28px}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+<header><div><div class="brand">Laço</div><div class="sub">Gestão de Eventos · Administração da Plataforma</div></div><button id="signOut" class="secondary hidden" onclick="signOut()">Sair</button></header>
+<main>
+<section id="loginCard" class="card">
+<h1>Administração Laço</h1><p>Entre com a conta proprietária da plataforma.</p>
+<form id="loginForm"><label>Email</label><input id="email" type="email" required autocomplete="username"><label>Palavra-passe</label><input id="password" type="password" required autocomplete="current-password"><div class="actions"><button id="loginButton">Entrar</button></div><div id="loginError" class="error" role="alert"></div></form>
+</section>
+<div id="app" class="hidden">
+<section class="card"><h1>Clientes e eventos</h1><p>Cria a conta e o evento numa só operação. Define uma palavra-passe inicial forte e entrega-a ao responsável por um canal privado. O acesso fica pendente até confirmares o pagamento.</p>
+<h2>Novo evento</h2>
+<form id="createForm">
+<div class="grid">
+<div><label>Email do casal *</label><input id="clientEmail" type="email" required autocomplete="off" placeholder="casal@email.com"></div><div><label>Palavra-passe inicial (mínimo 12 caracteres) *</label><input id="clientPassword" type="password" minlength="12" required autocomplete="new-password"></div><div style="grid-column:1/-1;display:flex;gap:9px;align-items:flex-start;"><input id="emailVerified" type="checkbox" required style="width:auto;margin-top:4px;"><label for="emailVerified" style="margin:0;font-weight:500;">Confirmo que validei com o casal que este endereço de email lhe pertence.</label></div>
+<div><label>Endereço do convite *</label><input id="slug" required pattern="[a-z0-9-]{3,48}" placeholder="ex.: ana-e-paulo"></div>
+<div><label>Tipo de evento *</label><select id="eventType"><option value="wedding">Casamento</option><option value="engagement">Noivado</option><option value="birthday">Aniversário</option></select></div>
+<div><label id="firstNameLabel">Nome da primeira pessoa *</label><input id="coupleOne" required></div>
+<div id="secondNameField"><label id="secondNameLabel">Nome da segunda pessoa *</label><input id="coupleTwo" required></div>
+<div id="ageField" class="hidden"><label>Idade comemorada (opcional)</label><input id="celebrantAge" type="number" min="1" max="120" step="1"></div>
+<div><label>Plano inicial</label><select id="plan"><option value="starter">Essencial</option><option value="premium">Premium</option><option value="assistido">Assistido</option></select></div>
+<div><label>Preço acordado</label><input id="price" type="number" min="0" step="0.01" value="0"></div>
+<div><label>Moeda</label><select id="currency"><option value="AOA">AOA — Kwanza</option><option value="USD">USD</option><option value="EUR">EUR</option></select></div>
+<div><label>Validade até</label><input id="expires" type="date"></div>
+</div><div class="actions"><button id="createButton">Criar evento</button></div><div id="createError" class="error" role="alert"></div>
+</form></section>
+<section class="card"><h2>Eventos registados</h2><p>Os dados apresentados vêm da base de dados. A activação depende do estado da subscrição.</p><div id="eventsMessage" class="muted">A carregar...</div><div class="table-wrap"><table><thead><tr><th>Evento</th><th>Plano</th><th>Preço</th><th>Estado</th><th>Validade</th><th>Gestão comercial</th></tr></thead><tbody id="eventsBody"></tbody></table></div></section>
+</div>
+</main>
+<script>
+(function(){
+const URL="https://twrpzyopfcftxnthrqzl.supabase.co";
+const KEY="sb_publishable_ATmgNjUa2B4vgJKPuLXyVA_F3hui8i_";
+const sb=window.supabase.createClient(URL,KEY,{auth:{persistSession:true,autoRefreshToken:true}});
+const $=id=>document.getElementById(id);
+function message(id,text){$(id).textContent=text||""}
+function formatDate(value){if(!value)return"—";return new Date(value).toLocaleDateString("pt-AO")}
+function dateInput(value){return value?new Date(value).toISOString().slice(0,10):""}
+function setAuthed(on){$("loginCard").classList.toggle("hidden",on);$("app").classList.toggle("hidden",!on);$("signOut").classList.toggle("hidden",!on)}
+async function authorize(session){
+ if(!session){setAuthed(false);return}
+ const role=session.user?.app_metadata?.role;
+ if(!["admin","platform_admin"].includes(role)){await sb.auth.signOut();message("loginError","Esta conta não é administradora da plataforma.");setAuthed(false);return}
+ setAuthed(true);await loadEvents();
+}
+async function loadEvents(){
+ message("eventsMessage","A carregar eventos...");
+ const {data,error}=await sb.from("events").select("id,slug,event_type,celebrant_age,couple_one,couple_two,status,created_at,event_subscriptions(plan_code,status,price_amount,currency,starts_at,expires_at,payment_reference)").order("created_at",{ascending:false});
+ if(error){message("eventsMessage","Não foi possível carregar. Confirma se a migração Laço já foi aplicada: "+error.message);return}
+ message("eventsMessage",data.length?data.length+" evento(s) registado(s).":"Ainda não existem eventos.");
+ $("eventsBody").replaceChildren();
+ for(const event of data){
+  const sub=Array.isArray(event.event_subscriptions)?event.event_subscriptions[0]:event.event_subscriptions;
+  const tr=document.createElement("tr");
+  const name=document.createElement("td");name.innerHTML="<strong></strong><div class='muted'></div>";name.querySelector("strong").textContent=event.event_type==="birthday"?`Aniversário de ${event.couple_one}`:`${event.couple_one} & ${event.couple_two} · ${event.event_type==="engagement"?"Noivado":"Casamento"}`;name.querySelector("div").textContent="/"+event.slug;
+  const plan=document.createElement("td");plan.textContent=sub?.plan_code||"—";
+  const price=document.createElement("td");price.textContent=sub?Number(sub.price_amount).toLocaleString("pt-AO")+" "+sub.currency:"—";
+  const state=document.createElement("td");const pill=document.createElement("span");pill.className="pill "+(sub?.status||"");pill.textContent=sub?.status||"sem plano";state.append(pill);
+  const expiry=document.createElement("td");expiry.textContent=formatDate(sub?.expires_at);
+  const action=document.createElement("td");
+  const planInput=document.createElement("select");["founder","starter","premium","assistido"].forEach(v=>{const o=document.createElement("option");o.value=v;o.textContent=v;o.selected=v===(sub?.plan_code||"starter");planInput.append(o)});
+  const priceInput=document.createElement("input");priceInput.type="number";priceInput.min="0";priceInput.step="0.01";priceInput.value=sub?.price_amount??0;priceInput.style.width="110px";
+  const expiryInput=document.createElement("input");expiryInput.type="date";expiryInput.value=dateInput(sub?.expires_at);expiryInput.style.width="140px";
+  const paymentInput=document.createElement("input");paymentInput.placeholder="Referência pagamento";paymentInput.value=sub?.payment_reference||"";paymentInput.style.width="170px";
+  const statusInput=document.createElement("select");["pending","trial","active","past_due","suspended","cancelled","expired"].forEach(v=>{const o=document.createElement("option");o.value=v;o.textContent=v;o.selected=v===(sub?.status||"pending");statusInput.append(o)});
+  const btn=document.createElement("button");btn.textContent="Guardar plano";btn.className="secondary";btn.style.marginTop="6px";btn.onclick=()=>updateSubscription(event,sub,{plan:planInput.value,price:Number(priceInput.value||0),expires:expiryInput.value,payment:paymentInput.value,status:statusInput.value});
+  action.append(planInput,document.createElement("br"),priceInput,document.createElement("br"),expiryInput,document.createElement("br"),paymentInput,document.createElement("br"),statusInput,document.createElement("br"),btn);
+  tr.append(name,plan,price,state,expiry,action);$("eventsBody").append(tr);
+ }
+}
+async function updateSubscription(event,sub,values){
+ if(!sub){alert("Não existe subscrição para este evento.");return}
+ const expires=values.expires?new Date(values.expires+"T23:59:59").toISOString():null;
+ const {error}=await sb.rpc("platform_update_subscription",{p_event_id:event.id,p_plan_code:values.plan,p_status:values.status,p_price_amount:values.price,p_currency:sub.currency||"AOA",p_starts_at:sub.starts_at||new Date().toISOString(),p_expires_at:expires,p_payment_reference:values.payment||null});
+ if(error){alert("Não foi possível actualizar: "+error.message);return}
+ await loadEvents();
+}
+$("loginForm").addEventListener("submit",async e=>{e.preventDefault();message("loginError","");$("loginButton").disabled=true;try{const {data,error}=await sb.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)throw error;await authorize(data.session)}catch(err){message("loginError",err.message||"Falha no acesso.")}finally{$("loginButton").disabled=false}});
+$("createForm").addEventListener("submit",async e=>{e.preventDefault();message("createError","");$("createButton").disabled=true;try{
+ const expires=$("expires").value?new Date($("expires").value+"T23:59:59").toISOString():null;
+ const {data,error}=await sb.functions.invoke("laco-client-provision",{body:{action:"create-couple",email:$("clientEmail").value.trim(),password:$("clientPassword").value,event_type:$("eventType").value,celebrant_age:$("celebrantAge").value?Number($("celebrantAge").value):null,event_type:$("eventType").value,celebrant_age:$("celebrantAge").value?Number($("celebrantAge").value):null,couple_one:$("coupleOne").value.trim(),couple_two:($("eventType").value==="birthday"?"Aniversariante":$("coupleTwo").value.trim()),slug:$("slug").value.trim().toLowerCase(),plan_code:$("plan").value,price_amount:Number($("price").value||0),currency:$("currency").value,expires_at:expires}});
+ if(error)throw error;
+ if(data?.error)throw new Error(data.error);
+ const type=$("eventType").value;const first=$("coupleOne").value.trim();const second=type==="birthday"?"":$("coupleTwo").value.trim();
+ const title=type==="birthday"?`Aniversário de ${first}`:type==="engagement"?`${first} & ${second} — Noivado`:`${first} & ${second}`;
+ const {error:detailsError}=await sb.rpc("platform_set_event_type",{p_event_id:data.event_id,p_event_type:type,p_celebrant_age:type==="birthday"&&$("celebrantAge").value?Number($("celebrantAge").value):null,p_couple_one:first,p_couple_two:second});
+ if(detailsError)throw new Error("A conta foi criada, mas não foi possível aplicar o tipo de evento. Contacta o suporte antes de entregar o acesso: "+detailsError.message);
+ alert("Conta e evento criados. O acesso fica pendente até confirmares o pagamento. ID do evento: "+data.event_id);
+ $("createForm").reset();$("price").value="0";await loadEvents();
+ }catch(err){message("createError",err.message||"Não foi possível criar o evento.")}finally{$("createButton").disabled=false}});
+$("eventType").addEventListener("change",()=>{const birthday=$("eventType").value==="birthday";$("secondNameField").classList.toggle("hidden",birthday);$("coupleTwo").required=!birthday;$("ageField").classList.toggle("hidden",!birthday);$("firstNameLabel").textContent=birthday?"Nome do aniversariante *": "Nome da primeira pessoa *";$("secondNameLabel").textContent=$("eventType").value==="engagement"?"Nome da segunda pessoa *":"Nome do segundo noivo *";});
+$("eventType").addEventListener("change",()=>{const birthday=$("eventType").value==="birthday";$("secondNameField").classList.toggle("hidden",birthday);$("coupleTwo").required=!birthday;$("ageField").classList.toggle("hidden",!birthday);$("firstNameLabel").textContent=birthday?"Nome do aniversariante *":"Nome da primeira pessoa *";$("secondNameLabel").textContent=$("eventType").value==="engagement"?"Nome da segunda pessoa *":"Nome do segundo noivo *";});
+window.signOut=async()=>{await sb.auth.signOut();setAuthed(false)};
+sb.auth.onAuthStateChange((_event,session)=>{if(session)authorize(session);else setAuthed(false)});
+sb.auth.getSession().then(({data})=>authorize(data.session));
+})();
+</script>
+</body></html>

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#183b35">
-<title>Portaria | Kiany &amp; Julieta</title>
+<title>Laço | Portaria do Evento</title>
 
 <!-- CONFIGURAÇÕES PWA -->
 <link rel="manifest" href="manifest.json">
@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon.svg">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Portaria K&J">
+<meta name="apple-mobile-web-app-title" content="Laço Portaria">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -122,7 +122,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
 </style>
 <div id="authGate" class="auth-gate">
   <form class="auth-card" onsubmit="event.preventDefault(); signInApp();">
-    <div style="font-size:11px;letter-spacing:2px;color:#bd9a5b;font-weight:800">KIANY &amp; JULIETA</div>
+    <div style="font-size:11px;letter-spacing:2px;color:#bd9a5b;font-weight:800">LAÇO · PORTARIA</div>
     <h2>Acesso reservado</h2>
     <p id="authDescription">Entre com a sua conta autorizada para validar convites na portaria.</p>
     <label for="authEmail">Email</label><input id="authEmail" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" required>
@@ -135,7 +135,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
 <header class="header">
   <div>
     <div style="font-size:10px; text-transform:uppercase; letter-spacing:1px; color:var(--gold);">Portaria Oficial</div>
-    <div class="brand-title">Kiany &amp; Julieta</div>
+    <div class="brand-title" id="eventBrandTitle">Portaria do Casamento</div>
   </div>
   <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
     <span class="local-pill" id="syncPill">● A Conectar...</span>
@@ -252,6 +252,10 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
   } catch(e) {}
 
   let guests = [];
+  let activeEventId = null;
+  let activeEvent = null;
+  let legacyMode = true;
+  let guestCacheKey = 'PORTARIA_CACHE_GUESTS';
   let html5Scanner = null;
   let camActive = false;
   let isTorchOn = false;
@@ -304,14 +308,43 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
     el._t = setTimeout(() => el.classList.remove('show'), 3500);
   };
 
+  async function loadActiveEvent() {
+    const { data: { user } } = await sb.auth.getUser();
+    if (!user) throw new Error('Sessão expirada. Entre novamente.');
+    const role = user.app_metadata?.role;
+    const { data, error } = await sb.from('event_members')
+      .select('event_id,role,events(id,slug,event_type,invite_title,couple_one,couple_two,status)')
+      .eq('user_id', user.id);
+    if (error) {
+      if (role === 'admin' || role === 'gate') { legacyMode = true; activeEventId = null; return; }
+      throw new Error('Não foi possível carregar o evento associado a esta conta.');
+    }
+    const memberships = (data || []).filter(x => x.events && ['owner','admin','gate'].includes(x.role));
+    if (!memberships.length) {
+      if (role === 'admin' || role === 'gate') { legacyMode = true; activeEventId = null; return; }
+      throw new Error('Esta conta não tem acesso de portaria associado a um evento.');
+    }
+    const selected = memberships.find(x => x.role === 'gate') || memberships.find(x => x.role === 'owner' || x.role === 'admin') || memberships[0];
+    activeEvent = selected.events; activeEventId = selected.event_id; legacyMode = false;
+    guestCacheKey = `PORTARIA_CACHE_GUESTS:${activeEventId}`;
+    if (activeEvent.status !== 'active') throw new Error('Este evento está inactivo. Contacte a administração Laço.');
+    const { data: canAccess, error: accessError } = await sb.rpc('can_access_event', { p_event_id: activeEventId });
+    if (accessError || canAccess !== true) throw new Error('Este evento não tem um acesso activo para utilizar a portaria.');
+    const title = activeEvent.invite_title || (activeEvent.event_type === 'birthday' ? `Aniversário de ${activeEvent.couple_one}` : `${activeEvent.couple_one} & ${activeEvent.couple_two}`);
+    document.getElementById('eventBrandTitle').textContent = title;
+    document.title = `Portaria | ${title}`;
+  }
+
   async function loadGuests() {
     const pill = document.getElementById('syncPill');
     if (sb && navigator.onLine) {
       try {
-        const { data, error } = await sb.from('guests').select('*').order('created_at', { ascending: false });
+        let query = sb.from('guests').select('*').order('created_at', { ascending: false });
+        if (!legacyMode && activeEventId) query = query.eq('event_id', activeEventId);
+        const { data, error } = await query;
         if (!error && Array.isArray(data)) {
           guests = data;
-          try { localStorage.setItem('PORTARIA_CACHE_GUESTS', JSON.stringify(data)); }
+          try { localStorage.setItem(guestCacheKey, JSON.stringify(data)); }
           catch (cacheError) { console.warn('Não foi possível actualizar a cache local da portaria:', cacheError); }
           pill.className = 'local-pill';
           pill.textContent = '● Base Conectada';
@@ -321,7 +354,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
     }
 
     let local = null;
-    try { local = localStorage.getItem('PORTARIA_CACHE_GUESTS'); guests = local ? JSON.parse(local) : []; }
+    try { local = localStorage.getItem(guestCacheKey); guests = local ? JSON.parse(local) : []; }
     catch (e) { guests = []; showToast('Cache local indisponível.'); }
     if (!Array.isArray(guests)) guests = [];
     pill.className = 'local-pill offline';
@@ -496,12 +529,10 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
     }
 
     try {
-      const { data: res, error } = await sb.rpc('process_checkin', {
-        p_token: token,
-        p_count: Number(count),
-        p_checkin_uuid: createCheckinId(),
-        p_gate: 'Portaria Principal'
-      });
+      const rpcName = legacyMode ? 'process_checkin' : 'process_event_checkin';
+      const rpcArgs = { p_token:token, p_count:Number(count), p_checkin_uuid:createCheckinId(), p_gate:'Portaria Principal' };
+      if (!legacyMode && activeEventId) rpcArgs.p_event_id = activeEventId;
+      const { data: res, error } = await sb.rpc(rpcName, rpcArgs);
       if (error || !res || !res.success) {
         if (res && res.reason === 'exhausted') {
           playSound('err');
@@ -580,7 +611,8 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
       const {data,error}=await sb.auth.signInWithPassword({email,password});
       if(error) throw error;
       const role=data.user?.app_metadata?.role;
-      if(role!=='gate' && role!=='admin') { await sb.auth.signOut(); throw new Error('Esta conta não tem acesso à portaria.'); }
+      if(!['gate','admin','platform_admin','client'].includes(role)) { await sb.auth.signOut(); throw new Error('Esta conta não tem acesso à portaria.'); }
+      await loadActiveEvent();
       document.body.classList.add('auth-ready');
       document.getElementById('authGate').style.display='none';
       await loadGuests();
@@ -594,7 +626,8 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
     try {
       const {data:{session}}=await sb.auth.getSession();
       const role=session?.user?.app_metadata?.role;
-      if(session && (role==='gate' || role==='admin')) {
+      if(session && ['gate','admin','platform_admin','client'].includes(role)) {
+        await loadActiveEvent();
         document.body.classList.add('auth-ready');
         document.getElementById('authGate').style.display='none';
         await loadGuests();
@@ -612,7 +645,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
     }
     html5Scanner = null; camActive = false; lastScanned = null;
     try { if (sb) await sb.auth.signOut(); } catch (e) { console.warn("Falha ao terminar sessão remota:", e); }
-    localStorage.removeItem("PORTARIA_CACHE_GUESTS");
+    localStorage.removeItem(guestCacheKey);
     guests = [];
     document.body.classList.remove("auth-ready");
     document.getElementById("authGate").style.display = "flex";
