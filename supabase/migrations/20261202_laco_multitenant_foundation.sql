@@ -271,8 +271,8 @@ using (
 drop policy if exists events_owner_update on public.events;
 create policy events_owner_update on public.events
 for update to authenticated
-using (private.has_event_role(id, array['owner','admin']) or (auth.jwt() -> 'app_metadata' ->> 'role') = 'platform_admin')
-with check (private.has_event_role(id, array['owner','admin']) or (auth.jwt() -> 'app_metadata' ->> 'role') = 'platform_admin');
+using (private.has_event_role(id, array['owner','admin']) or private.is_platform_admin())
+with check (private.has_event_role(id, array['owner','admin']) or private.is_platform_admin());
 
 drop policy if exists event_members_self_read on public.event_members;
 create policy event_members_self_read on public.event_members
@@ -280,7 +280,7 @@ for select to authenticated
 using (
   user_id = (select auth.uid())
   or private.has_event_role(event_id, array['owner','admin'])
-  or (auth.jwt() -> 'app_metadata' ->> 'role') = 'platform_admin'
+  or private.is_platform_admin()
 );
 
 drop policy if exists subscriptions_member_read on public.event_subscriptions;
@@ -288,7 +288,7 @@ create policy subscriptions_member_read on public.event_subscriptions
 for select to authenticated
 using (
   private.has_event_role(event_id, array['owner','admin'])
-  or (auth.jwt() -> 'app_metadata' ->> 'role') = 'platform_admin'
+  or private.is_platform_admin()
 );
 
 drop policy if exists guests_admin_all on public.guests;
@@ -298,11 +298,11 @@ create policy guests_event_admin_all on public.guests
 for all to authenticated
 using (
   private.has_event_role(event_id, array['owner','admin'])
-  or (auth.jwt() -> 'app_metadata' ->> 'role') = 'platform_admin'
+  or private.is_platform_admin()
 )
 with check (
   private.has_event_role(event_id, array['owner','admin'])
-  or (auth.jwt() -> 'app_metadata' ->> 'role') = 'platform_admin'
+  or private.is_platform_admin()
 );
 
 drop policy if exists guests_event_gate_read on public.guests;
@@ -310,7 +310,7 @@ create policy guests_event_gate_read on public.guests
 for select to authenticated
 using (
   private.has_event_role(event_id, array['owner','admin','gate'])
-  or (auth.jwt() -> 'app_metadata' ->> 'role') = 'platform_admin'
+  or private.is_platform_admin()
 );
 
 drop policy if exists checkin_logs_admin_read on public.checkin_logs;
@@ -319,7 +319,7 @@ create policy checkin_logs_event_read on public.checkin_logs
 for select to authenticated
 using (
   private.has_event_role(event_id, array['owner','admin'])
-  or (auth.jwt() -> 'app_metadata' ->> 'role') = 'platform_admin'
+  or private.is_platform_admin()
 );
 
 -- Elimina a RPC antiga sem âmbito de evento para não permitir check-ins
