@@ -1,0 +1,93 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const allowedOrigin = Deno.env.get("LACO_ALLOWED_ORIGIN") || "https://kiany-julieta.vercel.app";
+const cors = {
+  "Access-Control-Allow-Origin": allowedOrigin,
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Vary": "Origin",
+};
+
+const reply = (status: number, payload: Record<string, unknown>) =>
+  new Response(JSON.stringify(payload), {
+    status,
+    headers: { ...cors, "Content-Type": "application/json" },
+  });
+
+Deno.serve(async (request: Request) => {
+  if (request.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (request.method !== "POST") return reply(405, { error: "Método não permitido." });
+
+  const authorization = request.headers.get("Authorization");
+  const url = Deno.env.get("SUPABASE_URL");
+  const keyName = ["SUPABASE", "SERVICE", "ROLE", "KEY"].join("_");
+  const serverKey = Deno.env.get(keyName);
+  if (!authorization || !url || !serverKey) return reply(401, { error: "Sessão ou configuração de servidor inválida." });
+
+  const client = createClient(url, serverKey, {
+    global: { headers: { Authorization: authorization } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data: auth, error: authError } = await client.auth.getUser();
+  if (authError || !auth.user) return reply(401, { error: "Sessão inválida." });
+
+  const role = auth.user.app_metadata?.role;
+  if (role !== "admin" && role !== "platform_admin") {
+    return reply(403, { error: "Apenas a administração da Laço pode criar clientes." });
+  }
+
+  let body: Record<string, unknown>;
+  try { body = await request.json(); }
+  catch { return reply(400, { error: "Pedido inválido." }); }
+
+  if (body.action !== "create-couple") return reply(400, { error: "Operação desconhecida." });
+  const email = String(body.email ?? "").trim().toLowerCase();
+  const password = String(body.password ?? "");
+  const slug = String(body.slug ?? "").trim().toLowerCase();
+  const first = String(body.couple_one ?? "").trim();
+  const second = String(body.couple_two ?? "").trim();
+  const plan = String(body.plan_code ?? "starter").trim();
+  const price = Number(body.price_amount ?? 0);
+  const currency = String(body.currency ?? "AOA").trim().toUpperCase();
+  const expires = body.expires_at ? String(body.expires_at) : null;
+
+  if (!email.includes("@") || password.length < 12 || !/^[a-z0-9-]{3,48}$/.test(slug) ||
+      !first || !second || !Number.isFinite(price) || price < 0 ||
+      !["AOA", "USD", "EUR"].includes(currency)) {
+    return reply(400, { error: "Preencha email, palavra-passe com pelo menos 12 caracteres, nomes, endereço e preço válido." });
+  }
+
+  const { data: created, error: createError } = await client.auth.admin.createUser({
+    email,
+    password,
+    email_confirm: true,
+    app_metadata: { role: "client" },
+    user_metadata: { account_type: "wedding_owner" },
+  });
+  if (createError || !created.user) return reply(400, { error: createError?.message || "Não foi possível criar a conta." });
+
+  const { data: eventId, error: eventError } = await client.rpc("platform_create_event", {
+    p_owner_user_id: created.user.id,
+    p_slug: slug,
+    p_couple_one: first,
+    p_couple_two: second,
+    p_plan_code: plan,
+    p_price_amount: price,
+    p_currency: currency,
+    p_expires_at: expires,
+  });
+
+  if (eventError || !eventId) {
+    await client.auth.admin.deleteUser(created.user.id);
+    return reply(400, { error: eventError?.message || "Não foi possível criar o evento." });
+  }
+
+  return reply(201, {
+    success: true,
+    event_id: eventId,
+    email,
+    slug,
+    message: "Conta criada. Entregue a palavra-passe inicial ao casal por um canal seguro.",
+  });
+});
