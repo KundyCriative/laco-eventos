@@ -616,8 +616,8 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
   }
   function formatEventTime(value) {
     if (!value) return 'Hora a definir';
-    const match = String(value).match(/^(\\d{1,2}):(\\d{2})/);
-    return match ? `${match[1].padStart(2,'0')}h${match[2]}` : value;
+    const parts = String(value).split(':');
+    return parts.length >= 2 ? `${parts[0].padStart(2,'0')}h${parts[1].slice(0,2)}` : value;
   }
   async function loadActiveEvent() {
     if (!sb) throw new Error('Serviço de dados indisponível.');
