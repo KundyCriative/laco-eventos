@@ -318,11 +318,11 @@ drop policy if exists guests_event_admin_all on public.guests;
 create policy guests_event_admin_all on public.guests
 for all to authenticated
 using (
-  private.has_event_role(event_id, array['owner','admin'])
+  (private.has_event_role(event_id, array['owner','admin']) and private.has_event_access(event_id))
   or private.is_platform_admin()
 )
 with check (
-  private.has_event_role(event_id, array['owner','admin'])
+  (private.has_event_role(event_id, array['owner','admin']) and private.has_event_access(event_id))
   or private.is_platform_admin()
 );
 
@@ -339,7 +339,7 @@ drop policy if exists checkin_logs_event_read on public.checkin_logs;
 create policy checkin_logs_event_read on public.checkin_logs
 for select to authenticated
 using (
-  private.has_event_role(event_id, array['owner','admin'])
+  (private.has_event_role(event_id, array['owner','admin']) and private.has_event_access(event_id))
   or private.is_platform_admin()
 );
 
