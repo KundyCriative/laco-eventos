@@ -143,6 +143,7 @@ as $function$
     where e.id = p_event_id
       and e.status = 'active'
       and s.status in ('active','trial')
+      and (s.starts_at is null or s.starts_at <= now())
       and (s.expires_at is null or s.expires_at > now())
   );
 $function$;
