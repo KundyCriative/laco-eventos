@@ -711,8 +711,13 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
         const { data, error } = await sb.from('events').update(payload).eq('id', activeEvent.id).select().single();
         if (error) return showToast('Não foi possível guardar na nuvem: ' + error.message, true);
         activeEvent = { ...activeEvent, ...data };
-      } else { localStorage.setItem(CONFIG_KEY, JSON.stringify(cfg)); }
-      applyConfigToInterface(cfg); showToast('Definições do casamento guardadas.');
+      } else {
+        localStorage.setItem(CONFIG_KEY, JSON.stringify(cfg));
+        applyConfigToInterface(cfg);
+        showToast('Definições guardadas neste navegador. A sincronização por casamento será activada após a migração Laço.');
+        return;
+      }
+      applyConfigToInterface(cfg); showToast('Definições do casamento guardadas na nuvem.');
     });
   };
 
