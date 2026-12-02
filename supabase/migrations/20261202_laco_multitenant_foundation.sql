@@ -170,6 +170,22 @@ $function$;
 revoke all on function private.has_event_role(uuid, text[]) from public, anon;
 grant execute on function private.has_event_role(uuid, text[]) to authenticated;
 
+-- A portaria consulta apenas uma decisão booleana; não recebe preço nem
+-- referência de pagamento da subscrição.
+create or replace function public.can_access_event(p_event_id uuid)
+returns boolean
+language sql
+stable
+security invoker
+set search_path = pg_catalog, private, auth
+as $function$
+  select private.has_event_role(p_event_id, array['owner','admin','gate'])
+     and private.has_event_access(p_event_id);
+$function$;
+
+revoke all on function public.can_access_event(uuid) from public, anon;
+grant execute on function public.can_access_event(uuid) to authenticated;
+
 alter table public.events enable row level security;
 alter table public.event_members enable row level security;
 alter table public.event_subscriptions enable row level security;
