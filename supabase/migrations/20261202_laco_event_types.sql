@@ -69,3 +69,6 @@ $function$;
 revoke all on function public.platform_create_event(uuid,text,text,text,text,numeric,text,timestamptz,text,integer) from public, anon;
 grant execute on function public.platform_create_event(uuid,text,text,text,text,numeric,text,timestamptz,text,integer) to authenticated;
 commit;
+
+-- Remove overload legado para evitar ambiguidade; a nova assinatura mantém defaults compatíveis.
+drop function if exists public.platform_create_event(uuid,text,text,text,text,numeric,text,timestamptz);
