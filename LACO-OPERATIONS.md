@@ -65,3 +65,12 @@ A migração cria o evento `kiany-julieta`, associa a conta admin actual como ow
 
 ## Regra de segurança
 Não remover autenticação. Não expor chaves administrativas no browser. Não activar contas sem confirmação comercial. Não aplicar migrações em produção sem backup, revisão e aprovação. A portaria valida o acesso através de `can_access_event`, que devolve apenas verdadeiro/falso e não expõe valores comerciais da subscrição. As três funções SECURITY DEFINER expostas no schema public (`platform_create_event`, `platform_update_subscription`, `process_event_checkin`) têm EXECUTE apenas para authenticated e validam o papel global ou a associação ao evento antes de operar; o alerta do advisor é revisto como aviso de desenho, não como acesso anónimo. A protecção contra palavras-passe comprometidas permanece desactivada: a Supabase documenta essa opção como disponível apenas no plano Pro ou superior; não fazer upgrade nem gerar custos sem autorização.
+
+
+## Tipos de evento
+A plataforma suporta três tipos de evento no mesmo modelo multi-tenant:
+- `wedding` — Casamento, com os dois nomes do casal.
+- `engagement` — Noivado, com os dois nomes do casal.
+- `birthday` — Aniversário, com o nome do aniversariante e idade opcional (1–120).
+
+A tabela `events` contém `event_type` (default `wedding`) e `celebrant_age` (opcional). A migração preserva eventos existentes e classifica-os como casamento por omissão. O painel de administração permite escolher o tipo ao criar o evento; o painel do evento e a portaria apresentam títulos adequados. Convidados, subscrições, RLS e check-in continuam partilhados e isolados por `event_id`. A função `platform_create_event` mantém compatibilidade com o provisionamento anterior através de valores predefinidos, e o painel aplica os detalhes específicos do tipo após a criação da conta.
