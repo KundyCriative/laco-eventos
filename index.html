@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#183b35">
-<title>Painel de Gestão | Kiany &amp; Julieta</title>
+<title>Laço | Gestão de Casamentos</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -123,7 +123,7 @@ tbody tr:hover { background: #fcfcf7; }
   .stats { grid-template-columns: repeat(2, minmax(0,1fr)); }
   .mobile-bottom {
     display: grid; position: fixed; bottom: 0; left: 0; right: 0; height: 64px;
-    grid-template-columns: repeat(4, 1fr); background: rgba(255,254,250,.96);
+    grid-template-columns: repeat(5, 1fr); background: rgba(255,254,250,.96);
     border-top: 1px solid var(--line); z-index: 40; backdrop-filter: blur(8px);
   }
   .mobile-bottom button, .mobile-bottom a { border: 0; background: transparent; font-size: 10px; color: #68766e; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; }
@@ -351,7 +351,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
   <button class="active" data-view="dashboard">Resumo</button>
   <button data-view="guests">Convidados</button>
   <button data-view="settings">Definições</button>
-  <a href="portaria.html" target="_blank" style="color:var(--gold-dark); font-weight:700;">📷 Portaria</a>
+  <a href="portaria.html" target="_blank" style="color:var(--gold-dark); font-weight:700;">📷 Portaria</a><a id="mobileAdminLink" href="laco-admin.html" style="display:none;color:var(--green);font-weight:700;">⚙ Admin</a>
 </nav>
 
 <!-- MODAL CONVIDADO (CRIAÇÃO / EDIÇÃO) -->
@@ -525,7 +525,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
         throw new Error('Esta conta não tem acesso ao painel do casal.');
       }
       currentUserRole = role;
-      if (role === 'admin' || role === 'platform_admin') document.getElementById('platformAdminLink').style.display = 'inline-flex';
+      if (role === 'admin' || role === 'platform_admin') { document.getElementById('platformAdminLink').style.display = 'inline-flex'; document.getElementById('mobileAdminLink').style.display = 'flex'; }
       await loadActiveEvent();
       document.body.classList.add('auth-ready');
       document.getElementById('authGate').style.display='none';
