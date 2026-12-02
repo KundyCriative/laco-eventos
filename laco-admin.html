@@ -33,7 +33,7 @@ button{border:0;border-radius:7px;padding:11px 15px;background:var(--green);colo
 <h2>Novo casal</h2>
 <form id="createForm">
 <div class="grid">
-<div><label>Email do casal *</label><input id="clientEmail" type="email" required autocomplete="off" placeholder="casal@email.com"></div><div><label>Palavra-passe inicial (mínimo 12 caracteres) *</label><input id="clientPassword" type="password" minlength="12" required autocomplete="new-password"></div>
+<div><label>Email do casal *</label><input id="clientEmail" type="email" required autocomplete="off" placeholder="casal@email.com"></div><div><label>Palavra-passe inicial (mínimo 12 caracteres) *</label><input id="clientPassword" type="password" minlength="12" required autocomplete="new-password"></div><div style="grid-column:1/-1;display:flex;gap:9px;align-items:flex-start;"><input id="emailVerified" type="checkbox" required style="width:auto;margin-top:4px;"><label for="emailVerified" style="margin:0;font-weight:500;">Confirmo que validei com o casal que este endereço de email lhe pertence.</label></div>
 <div><label>Endereço do convite *</label><input id="slug" required pattern="[a-z0-9-]{3,48}" placeholder="ex.: ana-e-paulo"></div>
 <div><label>Nome do primeiro noivo *</label><input id="coupleOne" required></div>
 <div><label>Nome do segundo noivo *</label><input id="coupleTwo" required></div>
