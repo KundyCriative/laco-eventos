@@ -22,28 +22,30 @@ button{border:0;border-radius:7px;padding:11px 15px;background:var(--green);colo
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
-<header><div><div class="brand">Laço</div><div class="sub">Gestão de Casamentos · Administração da Plataforma</div></div><button id="signOut" class="secondary hidden" onclick="signOut()">Sair</button></header>
+<header><div><div class="brand">Laço</div><div class="sub">Gestão de Eventos · Administração da Plataforma</div></div><button id="signOut" class="secondary hidden" onclick="signOut()">Sair</button></header>
 <main>
 <section id="loginCard" class="card">
 <h1>Administração Laço</h1><p>Entre com a conta proprietária da plataforma.</p>
 <form id="loginForm"><label>Email</label><input id="email" type="email" required autocomplete="username"><label>Palavra-passe</label><input id="password" type="password" required autocomplete="current-password"><div class="actions"><button id="loginButton">Entrar</button></div><div id="loginError" class="error" role="alert"></div></form>
 </section>
 <div id="app" class="hidden">
-<section class="card"><h1>Clientes e casamentos</h1><p>Cria a conta e o evento numa só operação. Define uma palavra-passe inicial forte e entrega-a ao casal por um canal privado. O acesso fica pendente até confirmares o pagamento.</p>
-<h2>Novo casal</h2>
+<section class="card"><h1>Clientes e eventos</h1><p>Cria a conta e o evento numa só operação. Define uma palavra-passe inicial forte e entrega-a ao responsável por um canal privado. O acesso fica pendente até confirmares o pagamento.</p>
+<h2>Novo evento</h2>
 <form id="createForm">
 <div class="grid">
 <div><label>Email do casal *</label><input id="clientEmail" type="email" required autocomplete="off" placeholder="casal@email.com"></div><div><label>Palavra-passe inicial (mínimo 12 caracteres) *</label><input id="clientPassword" type="password" minlength="12" required autocomplete="new-password"></div><div style="grid-column:1/-1;display:flex;gap:9px;align-items:flex-start;"><input id="emailVerified" type="checkbox" required style="width:auto;margin-top:4px;"><label for="emailVerified" style="margin:0;font-weight:500;">Confirmo que validei com o casal que este endereço de email lhe pertence.</label></div>
 <div><label>Endereço do convite *</label><input id="slug" required pattern="[a-z0-9-]{3,48}" placeholder="ex.: ana-e-paulo"></div>
-<div><label>Nome do primeiro noivo *</label><input id="coupleOne" required></div>
-<div><label>Nome do segundo noivo *</label><input id="coupleTwo" required></div>
+<div><label>Tipo de evento *</label><select id="eventType"><option value="wedding">Casamento</option><option value="engagement">Noivado</option><option value="birthday">Aniversário</option></select></div>
+<div><label id="firstNameLabel">Nome da primeira pessoa *</label><input id="coupleOne" required></div>
+<div id="secondNameField"><label id="secondNameLabel">Nome da segunda pessoa *</label><input id="coupleTwo" required></div>
+<div id="ageField" class="hidden"><label>Idade comemorada (opcional)</label><input id="celebrantAge" type="number" min="1" max="120" step="1"></div>
 <div><label>Plano inicial</label><select id="plan"><option value="starter">Essencial</option><option value="premium">Premium</option><option value="assistido">Assistido</option></select></div>
 <div><label>Preço acordado</label><input id="price" type="number" min="0" step="0.01" value="0"></div>
 <div><label>Moeda</label><select id="currency"><option value="AOA">AOA — Kwanza</option><option value="USD">USD</option><option value="EUR">EUR</option></select></div>
 <div><label>Validade até</label><input id="expires" type="date"></div>
 </div><div class="actions"><button id="createButton">Criar evento</button></div><div id="createError" class="error" role="alert"></div>
 </form></section>
-<section class="card"><h2>Eventos registados</h2><p>Os dados apresentados vêm da base de dados. A activação depende do estado da subscrição.</p><div id="eventsMessage" class="muted">A carregar...</div><div class="table-wrap"><table><thead><tr><th>Casal / evento</th><th>Plano</th><th>Preço</th><th>Estado</th><th>Validade</th><th>Gestão comercial</th></tr></thead><tbody id="eventsBody"></tbody></table></div></section>
+<section class="card"><h2>Eventos registados</h2><p>Os dados apresentados vêm da base de dados. A activação depende do estado da subscrição.</p><div id="eventsMessage" class="muted">A carregar...</div><div class="table-wrap"><table><thead><tr><th>Evento</th><th>Plano</th><th>Preço</th><th>Estado</th><th>Validade</th><th>Gestão comercial</th></tr></thead><tbody id="eventsBody"></tbody></table></div></section>
 </div>
 </main>
 <script>
@@ -64,14 +66,14 @@ async function authorize(session){
 }
 async function loadEvents(){
  message("eventsMessage","A carregar eventos...");
- const {data,error}=await sb.from("events").select("id,slug,couple_one,couple_two,status,created_at,event_subscriptions(plan_code,status,price_amount,currency,starts_at,expires_at,payment_reference)").order("created_at",{ascending:false});
+ const {data,error}=await sb.from("events").select("id,slug,event_type,celebrant_age,couple_one,couple_two,status,created_at,event_subscriptions(plan_code,status,price_amount,currency,starts_at,expires_at,payment_reference)").order("created_at",{ascending:false});
  if(error){message("eventsMessage","Não foi possível carregar. Confirma se a migração Laço já foi aplicada: "+error.message);return}
  message("eventsMessage",data.length?data.length+" evento(s) registado(s).":"Ainda não existem eventos.");
  $("eventsBody").replaceChildren();
  for(const event of data){
   const sub=Array.isArray(event.event_subscriptions)?event.event_subscriptions[0]:event.event_subscriptions;
   const tr=document.createElement("tr");
-  const name=document.createElement("td");name.innerHTML="<strong></strong><div class='muted'></div>";name.querySelector("strong").textContent=event.couple_one+" & "+event.couple_two;name.querySelector("div").textContent="/"+event.slug;
+  const name=document.createElement("td");name.innerHTML="<strong></strong><div class='muted'></div>";name.querySelector("strong").textContent=event.event_type==="birthday"?`Aniversário de ${event.couple_one}`:`${event.couple_one} & ${event.couple_two} · ${event.event_type==="engagement"?"Noivado":"Casamento"}`;name.querySelector("div").textContent="/"+event.slug;
   const plan=document.createElement("td");plan.textContent=sub?.plan_code||"—";
   const price=document.createElement("td");price.textContent=sub?Number(sub.price_amount).toLocaleString("pt-AO")+" "+sub.currency:"—";
   const state=document.createElement("td");const pill=document.createElement("span");pill.className="pill "+(sub?.status||"");pill.textContent=sub?.status||"sem plano";state.append(pill);
@@ -97,12 +99,13 @@ async function updateSubscription(event,sub,values){
 $("loginForm").addEventListener("submit",async e=>{e.preventDefault();message("loginError","");$("loginButton").disabled=true;try{const {data,error}=await sb.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)throw error;await authorize(data.session)}catch(err){message("loginError",err.message||"Falha no acesso.")}finally{$("loginButton").disabled=false}});
 $("createForm").addEventListener("submit",async e=>{e.preventDefault();message("createError","");$("createButton").disabled=true;try{
  const expires=$("expires").value?new Date($("expires").value+"T23:59:59").toISOString():null;
- const {data,error}=await sb.functions.invoke("laco-client-provision",{body:{action:"create-couple",email:$("clientEmail").value.trim(),password:$("clientPassword").value,couple_one:$("coupleOne").value.trim(),couple_two:$("coupleTwo").value.trim(),slug:$("slug").value.trim().toLowerCase(),plan_code:$("plan").value,price_amount:Number($("price").value||0),currency:$("currency").value,expires_at:expires}});
+ const {data,error}=await sb.functions.invoke("laco-client-provision",{body:{action:"create-couple",email:$("clientEmail").value.trim(),password:$("clientPassword").value,event_type:$("eventType").value,celebrant_age:$("celebrantAge").value?Number($("celebrantAge").value):null,couple_one:$("coupleOne").value.trim(),couple_two:$("coupleTwo").value.trim(),slug:$("slug").value.trim().toLowerCase(),plan_code:$("plan").value,price_amount:Number($("price").value||0),currency:$("currency").value,expires_at:expires}});
  if(error)throw error;
  if(data?.error)throw new Error(data.error);
  alert("Conta e evento criados. O acesso fica pendente até confirmares o pagamento. ID do evento: "+data.event_id);
  $("createForm").reset();$("price").value="0";await loadEvents();
  }catch(err){message("createError",err.message||"Não foi possível criar o evento.")}finally{$("createButton").disabled=false}});
+$("eventType").addEventListener("change",()=>{const birthday=$("eventType").value==="birthday";$("secondNameField").classList.toggle("hidden",birthday);$("coupleTwo").required=!birthday;$("ageField").classList.toggle("hidden",!birthday);$("firstNameLabel").textContent=birthday?"Nome do aniversariante *": "Nome da primeira pessoa *";$("secondNameLabel").textContent=$("eventType").value==="engagement"?"Nome da segunda pessoa *":"Nome do segundo noivo *";});
 window.signOut=async()=>{await sb.auth.signOut();setAuthed(false)};
 sb.auth.onAuthStateChange((_event,session)=>{if(session)authorize(session);else setAuthed(false)});
 sb.auth.getSession().then(({data})=>authorize(data.session));
