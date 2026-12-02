@@ -53,7 +53,8 @@ const KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJ0d3JwenlvcGZjZnR4bnRo
 const sb=window.supabase.createClient(URL,KEY,{auth:{persistSession:true,autoRefreshToken:true}});
 const $=id=>document.getElementById(id);
 function message(id,text){$(id).textContent=text||""}
-function formatDate(value){if(!value)return"—";return new Date(value).toLocaleDateString("pt-AO")}\nfunction dateInput(value){return value?new Date(value).toISOString().slice(0,10):""}
+function formatDate(value){if(!value)return"—";return new Date(value).toLocaleDateString("pt-AO")}
+function dateInput(value){return value?new Date(value).toISOString().slice(0,10):""}
 function setAuthed(on){$("loginCard").classList.toggle("hidden",on);$("app").classList.toggle("hidden",!on);$("signOut").classList.toggle("hidden",!on)}
 async function authorize(session){
  if(!session){setAuthed(false);return}
