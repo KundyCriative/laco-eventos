@@ -173,7 +173,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
 </style>
 <div id="authGate" class="auth-gate">
   <form class="auth-card" onsubmit="event.preventDefault(); signInApp();">
-    <div style="font-size:11px;letter-spacing:2px;color:#bd9a5b;font-weight:800">KIANY &amp; JULIETA</div>
+    <div style="font-size:11px;letter-spacing:2px;color:#bd9a5b;font-weight:800">LAÇO · GESTÃO DE CASAMENTOS</div>
     <h2>Acesso reservado</h2>
     <p id="authDescription">Entre com a sua conta autorizada para aceder ao painel.</p>
     <label for="authEmail">Email</label><input id="authEmail" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" required>
@@ -189,7 +189,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
     <div class="brand">
       <div class="brand-mark" id="brandMonogram">K&amp;J</div>
       <div class="brand-name" id="brandTitle">Kiany &amp; Julieta</div>
-      <div class="brand-sub">Painel dos Noivos</div>
+      <div class="brand-sub">Laço · Painel do Casal</div>
     </div>
     <nav class="nav" aria-label="Navegação principal">
       <button class="active" data-view="dashboard">
@@ -226,7 +226,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
         <span class="local-pill" id="syncPill">● A Conectar...</span>
         <a href="portaria.html" target="_blank" class="btn btn-gold" style="font-weight:700;">📷 Abrir Portaria (Scanner) ↗</a>
         <button class="btn btn-primary" onclick="requireAdmin(showGuestModal)">＋ Novo Convidado</button>
-        <button class="btn btn-secondary btn-small" onclick="signOutApp()" aria-label="Terminar sessão">Sair</button>
+        <a id="platformAdminLink" class="btn btn-gold btn-small" href="laco-admin.html" style="display:none;">Administração Laço</a><button class="btn btn-secondary btn-small" onclick="signOutApp()" aria-label="Terminar sessão">Sair</button>
       </div>
     </header>
 
@@ -324,8 +324,8 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
           <div class="panel-head"><h3>Dados Oficiais da Celebração</h3></div>
           <div class="panel-body">
             <div class="field"><label for="cfgTitle">Nomes dos Noivos</label><input id="cfgTitle" value="Kiany &amp; Julieta"></div>
-            <div class="field"><label for="cfgDate">Data</label><input id="cfgDate" value="Sexta-feira, 27 de Novembro de 2026"></div>
-            <div class="field"><label for="cfgTime">Hora</label><input id="cfgTime" value="16h00"></div>
+            <div class="field"><label for="cfgDate">Data</label><input id="cfgDate" type="date" value="2026-11-27"></div>
+            <div class="field"><label for="cfgTime">Hora</label><input id="cfgTime" type="time" value="16:00"></div>
             <div class="field"><label for="cfgVenue">Local do Salão</label><input id="cfgVenue" value="Espaço Luanda, Talatona"></div>
             <p role="note" style="font-size:11px; color:#8a5b16; background:#fff7eb; border:1px solid #eedcc0; border-radius:7px; padding:10px 12px;">Nota de segurança: este PIN é apenas uma barreira visual no navegador. Não substitui autenticação real nem políticas RLS no Supabase.</p>
             <div class="field"><label for="cfgPin">PIN de Segurança do Administrador</label><input id="cfgPin" type="password" maxlength="8" value="2026" placeholder="Defina um PIN de 4 a 8 dígitos"></div>
@@ -465,6 +465,11 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
 
   let guests = [];
   let pendingAdminCallback = null;
+  let activeEvent = null;
+  let activeEventRole = null;
+  let currentUserRole = null;
+  let legacyMode = true;
+  let guestsCacheKey = GUESTS_CACHE_KEY;
 
   function escapeHtml(str) {
     if (str === null || str === undefined) return '';
@@ -514,12 +519,14 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
       const {data,error}=await sb.auth.signInWithPassword({email,password});
       if(error) throw error;
       const role=data.user?.app_metadata?.role;
-      if(role!=='admin') {
+      if(!['admin','platform_admin','client'].includes(role)) {
         await sb.auth.signOut();
-        throw new Error('Esta conta não tem perfil de administrador.');
+        throw new Error('Esta conta não tem acesso ao painel do casal.');
       }
+      currentUserRole = role;
       document.body.classList.add('auth-ready');
       document.getElementById('authGate').style.display='none';
+      await loadActiveEvent();
       await loadData();
     } catch(e) { errorBox.textContent=e.message||'Não foi possível entrar.'; }
     finally { button.disabled=false; button.textContent='Entrar'; }
@@ -531,9 +538,11 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
     try {
       const {data:{session}}=await sb.auth.getSession();
       const role=session?.user?.app_metadata?.role;
-      if(session && role==='admin') {
+      if(session && ['admin','platform_admin','client'].includes(role)) {
+        currentUserRole = role;
         document.body.classList.add('auth-ready');
         document.getElementById('authGate').style.display='none';
+        await loadActiveEvent();
         await loadData();
       } else if(session) {
         await sb.auth.signOut();
@@ -587,15 +596,54 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
     }
   };
 
-  // --- GESTÃO DE DEFINIÇÕES ---
+  // --- CONTEXTO DO CASAMENTO E DEFINIÇÕES ---
+  function defaultLegacyConfig() {
+    try { const raw = localStorage.getItem(CONFIG_KEY); if (raw) return JSON.parse(raw); } catch (e) {}
+    return { title: 'Kiany & Julieta', date: '2026-11-27', time: '16:00', venue: 'Espaço Luanda, Talatona', pin: '2026' };
+  }
   function loadStoredConfig() {
-    try {
-      const raw = localStorage.getItem(CONFIG_KEY);
-      if (!raw) return { title: 'Kiany & Julieta', date: 'Sexta-feira, 27 de Novembro de 2026', time: '16h00', venue: 'Espaço Luanda, Talatona', pin: '2026' };
-      return JSON.parse(raw);
-    } catch (e) {
-      return { title: 'Kiany & Julieta', date: 'Sexta-feira, 27 de Novembro de 2026', time: '16h00', venue: 'Espaço Luanda, Talatona', pin: '2026' };
+    if (!legacyMode && activeEvent) return {
+      title: activeEvent.invite_title || `${activeEvent.couple_one} & ${activeEvent.couple_two}`,
+      date: activeEvent.event_date || '', time: String(activeEvent.event_time || '').slice(0,5),
+      venue: activeEvent.venue_name || '', pin: defaultLegacyConfig().pin || '2026'
+    };
+    return defaultLegacyConfig();
+  }
+  function formatEventDate(value) {
+    if (!value) return 'Data a definir';
+    const date = new Date(`${value}T12:00:00`);
+    return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString('pt-AO', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
+  }
+  function formatEventTime(value) {
+    if (!value) return 'Hora a definir';
+    const match = String(value).match(/^(\\d{1,2}):(\\d{2})/);
+    return match ? `${match[1].padStart(2,'0')}h${match[2]}` : value;
+  }
+  async function loadActiveEvent() {
+    if (!sb) throw new Error('Serviço de dados indisponível.');
+    const { data: { user } } = await sb.auth.getUser();
+    if (!user) throw new Error('Sessão expirada. Entre novamente.');
+    currentUserRole = user.app_metadata?.role || currentUserRole;
+    const { data, error } = await sb.from('event_members')
+      .select('event_id,role,events(id,slug,couple_one,couple_two,event_date,event_time,venue_name,venue_address,city,invite_title,invite_message,theme,status)')
+      .eq('user_id', user.id);
+    if (error) {
+      if (currentUserRole === 'admin') { legacyMode = true; activeEvent = null; guestsCacheKey = GUESTS_CACHE_KEY; return; }
+      throw new Error('A estrutura de casamentos ainda não está activa. Tente novamente mais tarde.');
     }
+    const memberships = (data || []).filter(x => x.events);
+    if (!memberships.length) {
+      if (currentUserRole === 'admin') { legacyMode = true; activeEvent = null; guestsCacheKey = GUESTS_CACHE_KEY; return; }
+      throw new Error('Esta conta ainda não está associada a um casamento. Contacte a Laço.');
+    }
+    const selected = memberships.find(x => x.role === 'owner' || x.role === 'admin') || memberships[0];
+    activeEvent = selected.events; activeEventRole = selected.role; legacyMode = false;
+    guestsCacheKey = `${GUESTS_CACHE_KEY}:${activeEvent.id}`;
+    if (activeEvent.status === 'suspended' || activeEvent.status === 'archived') throw new Error('Este casamento está suspenso ou arquivado. Contacte a administração Laço.');
+    if (currentUserRole === 'admin' || currentUserRole === 'platform_admin') {
+      const adminLink = document.getElementById('platformAdminLink'); if (adminLink) adminLink.style.display = 'inline-flex';
+    }
+    applyConfigToInterface(loadStoredConfig());
   }
 
   function applyConfigToInterface(cfg) {
@@ -608,28 +656,29 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
     document.getElementById('brandMonogram').textContent = initials;
     document.getElementById('pdfMonogram').textContent = initials;
     document.getElementById('pdfEventTitle').textContent = title;
-    document.getElementById('pdfDateTime').textContent = `${cfg.date} · ${cfg.time}`;
+    document.getElementById('pdfDateTime').textContent = `${formatEventDate(cfg.date)} · ${formatEventTime(cfg.time)}`;
     document.getElementById('pdfVenue').textContent = cfg.venue;
 
-    document.getElementById('cfgTitle').value = cfg.title;
-    document.getElementById('cfgDate').value = cfg.date;
-    document.getElementById('cfgTime').value = cfg.time;
-    document.getElementById('cfgVenue').value = cfg.venue;
+    document.getElementById('cfgTitle').value = cfg.title || '';
+    document.getElementById('cfgDate').value = cfg.date || '';
+    document.getElementById('cfgTime').value = cfg.time || '';
+    document.getElementById('cfgVenue').value = cfg.venue || '';
     document.getElementById('cfgPin').value = cfg.pin || '2026';
   }
 
   window.saveEventConfig = function() {
-    requireAdmin(() => {
-      const cfg = {
-        title: document.getElementById('cfgTitle').value.trim() || 'Kiany & Julieta',
-        date: document.getElementById('cfgDate').value.trim(),
-        time: document.getElementById('cfgTime').value.trim(),
-        venue: document.getElementById('cfgVenue').value.trim(),
-        pin: document.getElementById('cfgPin').value.trim() || '2026'
-      };
-      localStorage.setItem(CONFIG_KEY, JSON.stringify(cfg));
-      applyConfigToInterface(cfg);
-      showToast('Definições guardadas com sucesso.');
+    requireAdmin(async () => {
+      const cfg = { title:document.getElementById('cfgTitle').value.trim(), date:document.getElementById('cfgDate').value, time:document.getElementById('cfgTime').value, venue:document.getElementById('cfgVenue').value.trim(), pin:document.getElementById('cfgPin').value.trim() || '2026' };
+      if (!cfg.title || !cfg.title.includes('&') || !cfg.date || !cfg.time || !cfg.venue) return showToast('Preencha os dois nomes separados por &, data, hora e local.', true);
+      if (!legacyMode && activeEvent) {
+        const names = cfg.title.split('&').map(x => x.trim());
+        if (names.length !== 2 || !names[0] || !names[1]) return showToast('Indique exactamente os dois nomes separados por &.', true);
+        const payload = { couple_one:names[0], couple_two:names[1], invite_title:cfg.title, event_date:cfg.date, event_time:cfg.time, venue_name:cfg.venue, updated_at:new Date().toISOString() };
+        const { data, error } = await sb.from('events').update(payload).eq('id', activeEvent.id).select().single();
+        if (error) return showToast('Não foi possível guardar na nuvem: ' + error.message, true);
+        activeEvent = { ...activeEvent, ...data };
+      } else { localStorage.setItem(CONFIG_KEY, JSON.stringify(cfg)); }
+      applyConfigToInterface(cfg); showToast('Definições do casamento guardadas.');
     });
   };
 
@@ -639,7 +688,9 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
 
     if (sb && navigator.onLine) {
       try {
-        const { data, error } = await sb.from('guests').select('*').order('created_at', { ascending: false });
+        let query = sb.from('guests').select('*').order('created_at', { ascending: false });
+        if (!legacyMode && activeEvent) query = query.eq('event_id', activeEvent.id);
+        const { data, error } = await query;
         if (!error && Array.isArray(data)) {
           guests = data;
           try { localStorage.setItem(GUESTS_CACHE_KEY, JSON.stringify(data)); } catch(e){}
@@ -764,7 +815,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
       btnDel.style.marginLeft = '4px';
       btnDel.onclick = () => requireAdmin(() => deleteGuest(g.id));
 
-      const waMsg = encodeURIComponent(`Olá ${g.name}! Segue o vosso convite de honra para o Casamento de ${cfg.title}. ${cfg.date} às ${cfg.time}. Local: ${cfg.venue}. Mesa: ${g.table_name || 'Livre'} (${g.quota} pessoas). Apresente o código na entrada.`);
+      const waMsg = encodeURIComponent(`Olá ${g.name}! Segue o vosso convite de honra para o Casamento de ${cfg.title}. ${formatEventDate(cfg.date)} às ${formatEventTime(cfg.time)}. Local: ${cfg.venue}. Mesa: ${g.table_name || 'Livre'} (${g.quota} pessoas). Apresente o código na entrada.`);
       const aWa = document.createElement('a');
       aWa.className = 'btn btn-secondary btn-small';
       aWa.style.color = '#25d366';
@@ -842,7 +893,9 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
         }
 
         if (sb && navigator.onLine) {
-          const { error } = await sb.from('guests').update({ name, phone, quota, table_name }).eq('id', id);
+          let updateQuery = sb.from('guests').update({ name, phone, quota, table_name }).eq('id', id);
+          if (!legacyMode && activeEvent) updateQuery = updateQuery.eq('event_id', activeEvent.id);
+          const { error } = await updateQuery;
           if (error) throw error;
         }
 
@@ -854,6 +907,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
       } else {
         const token = generateSecureToken();
         const newGuest = { name, phone, quota, used: 0, table_name, token };
+        if (!legacyMode && activeEvent) newGuest.event_id = activeEvent.id;
 
         if (sb && navigator.onLine) {
           const { data, error } = await sb.from('guests').insert([newGuest]).select();
@@ -886,7 +940,9 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
 
     try {
       if (sb && navigator.onLine) {
-        const { error } = await sb.from('guests').delete().eq('id', id);
+        let deleteQuery = sb.from('guests').delete().eq('id', id);
+        if (!legacyMode && activeEvent) deleteQuery = deleteQuery.eq('event_id', activeEvent.id);
+        const { error } = await deleteQuery;
         if (error) throw error;
       }
       guests = guests.filter(x => x.id !== id);
@@ -910,7 +966,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
     document.getElementById('pdfGuestQuota').textContent = `${g.quota} pessoa(s)`;
     document.getElementById('pdfGuestTable').textContent = g.table_name || 'Livre';
     document.getElementById('pdfToken').textContent = `CÓDIGO: ${g.token}`;
-    document.getElementById('pdfDateTime').textContent = `${cfg.date} · ${cfg.time}`;
+    document.getElementById('pdfDateTime').textContent = `${formatEventDate(cfg.date)} · ${formatEventTime(cfg.time)}`;
     document.getElementById('pdfVenue').textContent = cfg.venue;
 
     const qrBox = document.getElementById('pdfQrBox');
@@ -968,7 +1024,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
     area.innerHTML = `
       <h1>${escapeHtml(cfg.title)} — Lista de Contingência da Portaria</h1>
       <div style="font-size:11px; color:#555; margin-bottom:12px;">
-        Data: ${escapeHtml(cfg.date)} · Local: ${escapeHtml(cfg.venue)} · Impresso em: ${new Date().toLocaleString('pt-PT')}
+        Data: ${escapeHtml(formatEventDate(cfg.date))} · Local: ${escapeHtml(cfg.venue)} · Impresso em: ${new Date().toLocaleString('pt-PT')}
       </div>
       <table>
         <thead>
