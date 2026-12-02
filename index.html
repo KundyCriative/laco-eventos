@@ -326,7 +326,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
             <div class="field"><label for="cfgTitle">Nomes dos Noivos</label><input id="cfgTitle" value="Kiany &amp; Julieta"></div>
             <div class="field"><label for="cfgDate">Data</label><input id="cfgDate" type="date" value="2026-11-27"></div>
             <div class="field"><label for="cfgTime">Hora</label><input id="cfgTime" type="time" value="16:00"></div>
-            <div class="field"><label for="cfgVenue">Local do Salão</label><input id="cfgVenue" value="Espaço Luanda, Talatona"></div>
+            <div class="field"><label for="cfgVenue">Local do Salão / Endereço</label><input id="cfgVenue" value="Espaço Luanda, Talatona"></div><div class="field"><label for="cfgMessage">Mensagem do convite</label><textarea id="cfgMessage" rows="3" placeholder="Ex.: Temos a alegria de convidar-vos para celebrar connosco..."></textarea></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;"><div class="field"><label for="cfgPrimary">Cor principal</label><input id="cfgPrimary" type="color" value="#183b35"></div><div class="field"><label for="cfgAccent">Cor de destaque</label><input id="cfgAccent" type="color" value="#c5a56b"></div></div>
             <p role="note" style="font-size:11px; color:#8a5b16; background:#fff7eb; border:1px solid #eedcc0; border-radius:7px; padding:10px 12px;">Nota de segurança: este PIN é apenas uma barreira visual no navegador. Não substitui autenticação real nem políticas RLS no Supabase.</p>
             <div class="field"><label for="cfgPin">PIN de Segurança do Administrador</label><input id="cfgPin" type="password" maxlength="8" value="2026" placeholder="Defina um PIN de 4 a 8 dígitos"></div>
             <button class="btn btn-primary" onclick="saveEventConfig()">Guardar Alterações</button>
@@ -605,7 +605,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
     if (!legacyMode && activeEvent) return {
       title: activeEvent.invite_title || `${activeEvent.couple_one} & ${activeEvent.couple_two}`,
       date: activeEvent.event_date || '', time: String(activeEvent.event_time || '').slice(0,5),
-      venue: activeEvent.venue_name || '', pin: defaultLegacyConfig().pin || '2026'
+      venue: activeEvent.venue_name || '', message:activeEvent.invite_message || '', theme:activeEvent.theme || {}, pin: defaultLegacyConfig().pin || '2026'
     };
     return defaultLegacyConfig();
   }
@@ -663,17 +663,24 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
     document.getElementById('cfgDate').value = cfg.date || '';
     document.getElementById('cfgTime').value = cfg.time || '';
     document.getElementById('cfgVenue').value = cfg.venue || '';
+    document.getElementById('cfgMessage').value = cfg.message || '';
+    document.getElementById('cfgPrimary').value = cfg.theme?.primary || '#183b35';
+    document.getElementById('cfgAccent').value = cfg.theme?.accent || '#c5a56b';
+    document.getElementById('pdfEventOccasion').textContent = cfg.message || 'Celebração de Casamento';
+    document.getElementById('pdfCard').style.borderColor = cfg.theme?.accent || '#c5a56b';
+    document.getElementById('pdfEventTitle').style.color = cfg.theme?.primary || '#183b35';
+    document.getElementById('pdfMonogram').style.color = cfg.theme?.accent || '#8e723e';
     document.getElementById('cfgPin').value = cfg.pin || '2026';
   }
 
   window.saveEventConfig = function() {
     requireAdmin(async () => {
-      const cfg = { title:document.getElementById('cfgTitle').value.trim(), date:document.getElementById('cfgDate').value, time:document.getElementById('cfgTime').value, venue:document.getElementById('cfgVenue').value.trim(), pin:document.getElementById('cfgPin').value.trim() || '2026' };
+      const cfg = { title:document.getElementById('cfgTitle').value.trim(), date:document.getElementById('cfgDate').value, time:document.getElementById('cfgTime').value, venue:document.getElementById('cfgVenue').value.trim(), message:document.getElementById('cfgMessage').value.trim(), theme:{primary:document.getElementById('cfgPrimary').value,accent:document.getElementById('cfgAccent').value}, pin:document.getElementById('cfgPin').value.trim() || '2026' };
       if (!cfg.title || !cfg.title.includes('&') || !cfg.date || !cfg.time || !cfg.venue) return showToast('Preencha os dois nomes separados por &, data, hora e local.', true);
       if (!legacyMode && activeEvent) {
         const names = cfg.title.split('&').map(x => x.trim());
         if (names.length !== 2 || !names[0] || !names[1]) return showToast('Indique exactamente os dois nomes separados por &.', true);
-        const payload = { couple_one:names[0], couple_two:names[1], invite_title:cfg.title, event_date:cfg.date, event_time:cfg.time, venue_name:cfg.venue, updated_at:new Date().toISOString() };
+        const payload = { couple_one:names[0], couple_two:names[1], invite_title:cfg.title, event_date:cfg.date, event_time:cfg.time, venue_name:cfg.venue, invite_message:cfg.message, theme:cfg.theme, updated_at:new Date().toISOString() };
         const { data, error } = await sb.from('events').update(payload).eq('id', activeEvent.id).select().single();
         if (error) return showToast('Não foi possível guardar na nuvem: ' + error.message, true);
         activeEvent = { ...activeEvent, ...data };
