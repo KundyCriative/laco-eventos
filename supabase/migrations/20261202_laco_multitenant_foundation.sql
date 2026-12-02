@@ -115,6 +115,20 @@ create index if not exists guests_event_created_idx
 create index if not exists checkin_logs_event_created_idx
   on public.checkin_logs(event_id, created_at desc);
 
+create or replace function private.is_platform_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = pg_catalog, auth
+as $function$
+  select coalesce((auth.jwt() -> 'app_metadata' ->> 'role') in ('platform_admin','admin'), false);
+$function$;
+
+revoke all on function private.is_platform_admin() from public, anon;
+grant usage on schema private to authenticated;
+grant execute on function private.is_platform_admin() to authenticated;
+
 create or replace function private.has_event_role(p_event_id uuid, p_roles text[])
 returns boolean
 language sql
@@ -132,7 +146,6 @@ as $function$
 $function$;
 
 revoke all on function private.has_event_role(uuid, text[]) from public, anon;
-grant usage on schema private to authenticated;
 grant execute on function private.has_event_role(uuid, text[]) to authenticated;
 
 alter table public.events enable row level security;
@@ -150,12 +163,109 @@ grant select, insert, update, delete on public.guests to authenticated;
 grant select on public.checkin_logs to authenticated;
 revoke insert, update, delete on public.checkin_logs from authenticated;
 
+
+-- Operações globais: apenas o administrador da plataforma (conta proprietária).
+create or replace function public.platform_create_event(
+  p_owner_user_id uuid,
+  p_slug text,
+  p_couple_one text,
+  p_couple_two text,
+  p_plan_code text default 'starter',
+  p_price_amount numeric default 0,
+  p_currency text default 'AOA',
+  p_expires_at timestamptz default null
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth, private, pg_temp
+as $function$
+declare
+  v_event_id uuid;
+begin
+  if not private.is_platform_admin() then
+    raise exception 'Acesso reservado à administração da Laço' using errcode='42501';
+  end if;
+  if p_owner_user_id is null or not exists (select 1 from auth.users where id = p_owner_user_id) then
+    raise exception 'Conta do responsável não encontrada';
+  end if;
+  if length(trim(coalesce(p_slug,''))) < 3
+     or length(trim(coalesce(p_couple_one,''))) = 0
+     or length(trim(coalesce(p_couple_two,''))) = 0 then
+    raise exception 'Identificador e nomes dos noivos são obrigatórios';
+  end if;
+
+  insert into public.events(slug, couple_one, couple_two, invite_title, created_by, status)
+  values (lower(trim(p_slug)), trim(p_couple_one), trim(p_couple_two),
+          trim(p_couple_one) || ' & ' || trim(p_couple_two), p_owner_user_id, 'draft')
+  returning id into v_event_id;
+
+  insert into public.event_members(event_id, user_id, role)
+  values (v_event_id, p_owner_user_id, 'owner');
+
+  insert into public.event_subscriptions(event_id, plan_code, status, price_amount, currency, starts_at, expires_at)
+  values (v_event_id, coalesce(nullif(trim(p_plan_code),''),'starter'),
+          'pending', greatest(coalesce(p_price_amount,0),0),
+          upper(coalesce(nullif(trim(p_currency),''),'AOA')), null, p_expires_at);
+
+  return v_event_id;
+end;
+$function$;
+
+create or replace function public.platform_update_subscription(
+  p_event_id uuid,
+  p_plan_code text,
+  p_status text,
+  p_price_amount numeric,
+  p_currency text,
+  p_starts_at timestamptz,
+  p_expires_at timestamptz,
+  p_payment_reference text default null
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth, private, pg_temp
+as $function$
+begin
+  if not private.is_platform_admin() then
+    raise exception 'Acesso reservado à administração da Laço' using errcode='42501';
+  end if;
+  if p_status not in ('pending','trial','active','past_due','suspended','cancelled','expired') then
+    raise exception 'Estado de subscrição inválido';
+  end if;
+  update public.event_subscriptions
+  set plan_code = coalesce(nullif(trim(p_plan_code),''),'starter'),
+      status = p_status,
+      price_amount = greatest(coalesce(p_price_amount,0),0),
+      currency = upper(coalesce(nullif(trim(p_currency),''),'AOA')),
+      starts_at = p_starts_at,
+      expires_at = p_expires_at,
+      payment_reference = nullif(trim(p_payment_reference),''),
+      updated_at = now()
+  where event_id = p_event_id;
+  if not found then raise exception 'Subscrição não encontrada'; end if;
+  update public.events
+  set status = case when p_status in ('active','trial') then 'active'
+                    when p_status in ('suspended','expired','cancelled') then 'suspended'
+                    else 'draft' end,
+      updated_at = now()
+  where id = p_event_id;
+  return true;
+end;
+$function$;
+
+revoke all on function public.platform_create_event(uuid,text,text,text,text,numeric,text,timestamptz) from public, anon;
+revoke all on function public.platform_update_subscription(uuid,text,text,numeric,text,timestamptz,timestamptz,text) from public, anon;
+grant execute on function public.platform_create_event(uuid,text,text,text,text,numeric,text,timestamptz) to authenticated;
+grant execute on function public.platform_update_subscription(uuid,text,text,numeric,text,timestamptz,timestamptz,text) to authenticated;
+
 drop policy if exists events_member_read on public.events;
 create policy events_member_read on public.events
 for select to authenticated
 using (
   private.has_event_role(id, array['owner','admin','gate'])
-  or (auth.jwt() -> 'app_metadata' ->> 'role') = 'platform_admin'
+  or private.is_platform_admin()
 );
 
 drop policy if exists events_owner_update on public.events;
