@@ -83,6 +83,10 @@ begin
   values (v_event, v_owner, 'owner')
   on conflict (event_id, user_id) do update set role = 'owner';
 
+  insert into public.event_subscriptions(event_id, plan_code, status, price_amount, currency, starts_at)
+  values (v_event, 'founder', 'active', 0, 'AOA', now())
+  on conflict (event_id) do nothing;
+
   update public.guests set event_id = v_event where event_id is null;
   update public.checkin_logs set event_id = v_event where event_id is null;
 end
