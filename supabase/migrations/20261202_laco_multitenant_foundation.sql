@@ -129,6 +129,27 @@ revoke all on function private.is_platform_admin() from public, anon;
 grant usage on schema private to authenticated;
 grant execute on function private.is_platform_admin() to authenticated;
 
+create or replace function private.has_event_access(p_event_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = pg_catalog, public, auth, private
+as $function$
+  select exists (
+    select 1
+    from public.events e
+    join public.event_subscriptions s on s.event_id = e.id
+    where e.id = p_event_id
+      and e.status = 'active'
+      and s.status in ('active','trial')
+      and (s.expires_at is null or s.expires_at > now())
+  );
+$function$;
+
+revoke all on function private.has_event_access(uuid) from public, anon;
+grant execute on function private.has_event_access(uuid) to authenticated;
+
 create or replace function private.has_event_role(p_event_id uuid, p_roles text[])
 returns boolean
 language sql
@@ -279,8 +300,8 @@ create policy event_members_self_read on public.event_members
 for select to authenticated
 using (
   user_id = (select auth.uid())
-  or private.has_event_role(event_id, array['owner','admin'])
-  or private.is_platform_admin()
+  or ((private.has_event_role(event_id, array['owner','admin']) and private.has_event_access(event_id))
+  or private.is_platform_admin())
 );
 
 drop policy if exists subscriptions_member_read on public.event_subscriptions;
@@ -309,8 +330,8 @@ drop policy if exists guests_event_gate_read on public.guests;
 create policy guests_event_gate_read on public.guests
 for select to authenticated
 using (
-  private.has_event_role(event_id, array['owner','admin','gate'])
-  or private.is_platform_admin()
+  ((private.has_event_role(event_id, array['owner','admin','gate']) and private.has_event_access(event_id))
+  or private.is_platform_admin())
 );
 
 drop policy if exists checkin_logs_admin_read on public.checkin_logs;
@@ -345,6 +366,9 @@ declare
 begin
   if not private.has_event_role(p_event_id, array['owner','admin','gate']) then
     raise exception 'Acesso não autorizado' using errcode='42501';
+  end if;
+  if not private.has_event_access(p_event_id) then
+    raise exception 'Acesso ao evento suspenso ou expirado' using errcode='42501';
   end if;
   if p_count is null or p_count < 1 then
     return json_build_object('success',false,'reason','invalid_count');
