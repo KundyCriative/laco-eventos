@@ -324,7 +324,11 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
       if (role === 'admin' || role === 'gate') { legacyMode = true; activeEventId = null; return; }
       throw new Error('Esta conta não tem acesso de portaria associado a um evento.');
     }
-    const selected = memberships.find(x => x.role === 'gate') || memberships.find(x => x.role === 'owner' || x.role === 'admin') || memberships[0];
+    const requestedEventId = new URLSearchParams(window.location.search).get('event');
+    const selected = requestedEventId
+      ? memberships.find(x => x.event_id === requestedEventId)
+      : (memberships.find(x => x.role === 'gate') || memberships.find(x => x.role === 'owner' || x.role === 'admin') || memberships[0]);
+    if (requestedEventId && !selected) throw new Error('Esta conta não tem permissão de portaria para o evento solicitado.');
     activeEvent = selected.events; activeEventId = selected.event_id; legacyMode = false;
     guestCacheKey = `PORTARIA_CACHE_GUESTS:${activeEventId}`;
     if (activeEvent.status !== 'active') throw new Error('Este evento está inactivo. Contacte a administração Laço.');

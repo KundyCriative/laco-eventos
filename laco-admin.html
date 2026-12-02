@@ -63,7 +63,7 @@ button{border:0;border-radius:7px;padding:11px 15px;background:var(--green);colo
 </div>
 <div class="actions"><button id="existingCreateButton">Criar evento para este cliente</button></div><div id="existingCreateError" class="error" role="alert"></div>
 </form></section>
-<section class="card"><h2>Eventos registados</h2><p>Os dados apresentados vêm da base de dados. A activação depende do estado da subscrição.</p><div id="eventsMessage" class="muted">A carregar...</div><div class="table-wrap"><table><thead><tr><th>Evento</th><th>Plano</th><th>Preço</th><th>Estado</th><th>Validade</th><th>Gestão comercial</th></tr></thead><tbody id="eventsBody"></tbody></table></div></section>
+<section class="card"><h2>Eventos registados</h2><p>Os dados apresentados vêm da base de dados. A activação depende do estado da subscrição.</p><div id="eventsMessage" class="muted">A carregar...</div><div class="table-wrap"><table><thead><tr><th>Evento</th><th>Plano</th><th>Preço</th><th>Estado</th><th>Validade</th><th>Acesso ao evento</th><th>Gestão comercial</th></tr></thead><tbody id="eventsBody"></tbody></table></div></section>
 </div>
 </main>
 <script>
@@ -110,6 +110,10 @@ async function loadEvents(){
   const price=document.createElement("td");price.textContent=sub?Number(sub.price_amount).toLocaleString("pt-AO")+" "+sub.currency:"—";
   const state=document.createElement("td");const pill=document.createElement("span");pill.className="pill "+(sub?.status||"");pill.textContent=sub?.status||"sem plano";state.append(pill);
   const expiry=document.createElement("td");expiry.textContent=formatDate(sub?.expires_at);
+  const access=document.createElement("td");
+  const dashboardLink=document.createElement("a");dashboardLink.href="/index.html?event="+encodeURIComponent(event.id);dashboardLink.textContent="Abrir gestão";dashboardLink.className="muted";dashboardLink.style.display="inline-block";dashboardLink.style.marginRight="12px";dashboardLink.style.color="var(--green)";dashboardLink.style.fontWeight="700";dashboardLink.style.textDecoration="underline";
+  const gateLink=document.createElement("a");gateLink.href="/portaria.html?event="+encodeURIComponent(event.id);gateLink.textContent="Abrir portaria";gateLink.className="muted";gateLink.style.display="inline-block";gateLink.style.color="var(--green)";gateLink.style.fontWeight="700";gateLink.style.textDecoration="underline";
+  access.append(dashboardLink,document.createElement("br"),gateLink);
   const action=document.createElement("td");
   const planInput=document.createElement("select");["founder","starter","premium","assistido"].forEach(v=>{const o=document.createElement("option");o.value=v;o.textContent=v;o.selected=v===(sub?.plan_code||"starter");planInput.append(o)});
   const priceInput=document.createElement("input");priceInput.type="number";priceInput.min="0";priceInput.step="0.01";priceInput.value=sub?.price_amount??0;priceInput.style.width="110px";
@@ -118,7 +122,7 @@ async function loadEvents(){
   const statusInput=document.createElement("select");["pending","trial","active","past_due","suspended","cancelled","expired"].forEach(v=>{const o=document.createElement("option");o.value=v;o.textContent=v;o.selected=v===(sub?.status||"pending");statusInput.append(o)});
   const btn=document.createElement("button");btn.textContent="Guardar plano";btn.className="secondary";btn.style.marginTop="6px";btn.onclick=()=>updateSubscription(event,sub,{plan:planInput.value,price:Number(priceInput.value||0),expires:expiryInput.value,payment:paymentInput.value,status:statusInput.value});
   action.append(planInput,document.createElement("br"),priceInput,document.createElement("br"),expiryInput,document.createElement("br"),paymentInput,document.createElement("br"),statusInput,document.createElement("br"),btn);
-  tr.append(name,plan,price,state,expiry,action);$("eventsBody").append(tr);
+  tr.append(name,plan,price,state,expiry,access,action);$("eventsBody").append(tr);
  }
 }
 async function updateSubscription(event,sub,values){

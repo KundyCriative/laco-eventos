@@ -662,7 +662,11 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
       if (currentUserRole === 'admin') { legacyMode = true; activeEvent = null; guestsCacheKey = GUESTS_CACHE_KEY; return; }
       throw new Error('Esta conta ainda não está associada a um evento. Contacte a Laço.');
     }
-    const selected = memberships.find(x => x.role === 'owner' || x.role === 'admin') || memberships[0];
+    const requestedEventId = new URLSearchParams(window.location.search).get('event');
+    const selected = requestedEventId
+      ? memberships.find(x => x.event_id === requestedEventId)
+      : (memberships.find(x => x.role === 'owner' || x.role === 'admin') || memberships[0]);
+    if (requestedEventId && !selected) throw new Error('Esta conta não tem permissão para abrir o evento solicitado.');
     activeEvent = selected.events; activeEventRole = selected.role; legacyMode = false;
     activeSubscription = Array.isArray(activeEvent.event_subscriptions) ? activeEvent.event_subscriptions[0] : activeEvent.event_subscriptions;
     guestsCacheKey = `${GUESTS_CACHE_KEY}:${activeEvent.id}`;
