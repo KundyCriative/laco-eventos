@@ -72,3 +72,44 @@ commit;
 
 -- Remove overload legado para evitar ambiguidade; a nova assinatura mantém defaults compatíveis.
 drop function if exists public.platform_create_event(uuid,text,text,text,text,numeric,text,timestamptz);
+
+-- Actualização protegida do tipo, apenas pela administração global.
+grant update (celebrant_age) on public.events to authenticated;
+create or replace function public.platform_set_event_type(
+  p_event_id uuid, p_event_type text, p_celebrant_age integer,
+  p_couple_one text, p_couple_two text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth, private, pg_temp
+as $function$
+declare
+  v_type text := coalesce(nullif(trim(p_event_type),''),'wedding');
+  v_first text := trim(coalesce(p_couple_one,''));
+  v_second text := trim(coalesce(p_couple_two,''));
+  v_title text;
+begin
+  if not private.is_platform_admin() then
+    raise exception 'Acesso reservado à administração Laço' using errcode='42501';
+  end if;
+  if v_type not in ('wedding','engagement','birthday') then raise exception 'Tipo de evento inválido'; end if;
+  if v_first = '' or (v_type in ('wedding','engagement') and v_second = '') then
+    raise exception 'Os nomes necessários para este tipo de evento são obrigatórios';
+  end if;
+  if v_type = 'birthday' and p_celebrant_age is not null and p_celebrant_age not between 1 and 120 then
+    raise exception 'A idade comemorada deve estar entre 1 e 120';
+  end if;
+  v_title := case when v_type='birthday' then 'Aniversário de '||v_first
+                  when v_type='engagement' then v_first||' & '||v_second||' — Noivado'
+                  else v_first||' & '||v_second end;
+  update public.events set event_type=v_type,
+    celebrant_age=case when v_type='birthday' then p_celebrant_age else null end,
+    couple_one=v_first,couple_two=v_second,invite_title=v_title,updated_at=now()
+  where id=p_event_id;
+  if not found then raise exception 'Evento não encontrado'; end if;
+  return true;
+end;
+$function$;
+revoke all on function public.platform_set_event_type(uuid,text,integer,text,text) from public, anon;
+grant execute on function public.platform_set_event_type(uuid,text,integer,text,text) to authenticated;
