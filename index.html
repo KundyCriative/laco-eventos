@@ -629,7 +629,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
   }
   function loadStoredConfig() {
     if (!legacyMode && activeEvent) return {
-      title: activeEvent.invite_title || (activeEvent.event_type === 'birthday' ? `Aniversário de ${activeEvent.couple_one}` : `${activeEvent.couple_one} & ${activeEvent.couple_two}`), eventType:activeEvent.event_type || 'wedding', age:activeEvent.celebrant_age || '',
+      title: activeEvent.event_type === 'birthday' ? activeEvent.couple_one : `${activeEvent.couple_one} & ${activeEvent.couple_two}`, eventType:activeEvent.event_type || 'wedding', age:activeEvent.celebrant_age || '',
       date: activeEvent.event_date || '', time: String(activeEvent.event_time || '').slice(0,5),
       venue: activeEvent.venue_name || '', message:activeEvent.invite_message || '', theme:activeEvent.theme || {}, pin: defaultLegacyConfig().pin || '2026'
     };
@@ -700,7 +700,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
     document.getElementById('cfgMessage').value = cfg.message || '';
     document.getElementById('cfgPrimary').value = cfg.theme?.primary || '#183b35';
     document.getElementById('cfgAccent').value = cfg.theme?.accent || '#c5a56b';
-    document.getElementById('pdfEventOccasion').textContent = cfg.message || 'Celebração de Casamento';
+    document.getElementById('pdfEventOccasion').textContent = cfg.message || ({wedding:'Celebração de Casamento',engagement:'Celebração de Noivado',birthday:'Celebração de Aniversário'}[eventType] || 'Celebração');
     document.getElementById('pdfCard').style.borderColor = cfg.theme?.accent || '#c5a56b';
     document.getElementById('pdfEventTitle').style.color = cfg.theme?.primary || '#183b35';
     document.getElementById('pdfMonogram').style.color = cfg.theme?.accent || '#8e723e';
