@@ -82,13 +82,19 @@ async function authorize(session){
  if(!["admin","platform_admin"].includes(role)){await sb.auth.signOut();message("loginError","Esta conta não é administradora da plataforma.");setAuthed(false);return}
  setAuthed(true);await loadExistingClients();await loadEvents();
 }
+let loadingExistingClients=false;
 async function loadExistingClients(){
+ if(loadingExistingClients)return;
+ loadingExistingClients=true;
  const select=$("existingClientEmail");select.replaceChildren();
- const {data,error}=await sb.functions.invoke("laco-client-provision",{body:{action:"list-existing-clients"}});
- if(error||data?.error){const o=document.createElement("option");o.value="";o.textContent="Não foi possível carregar clientes";select.append(o);message("existingCreateError",data?.error||error?.message||"Falha ao carregar clientes.");return}
- const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="Selecciona um cliente";select.append(placeholder);
- for(const client of (data?.clients||[])){const option=document.createElement("option");option.value=client.email;option.textContent=client.email;select.append(option)}
- if(!(data?.clients||[]).length){const o=document.createElement("option");o.value="";o.textContent="Nenhum cliente disponível";select.append(o)}
+ try{
+  const {data,error}=await sb.functions.invoke("laco-client-provision",{body:{action:"list-existing-clients"}});
+  if(error||data?.error){const o=document.createElement("option");o.value="";o.textContent="Não foi possível carregar clientes";select.append(o);message("existingCreateError",data?.error||error?.message||"Falha ao carregar clientes.");return}
+  const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="Selecciona um cliente";select.append(placeholder);
+  const seen=new Set();
+  for(const client of (data?.clients||[])){const email=String(client.email||"").toLowerCase();if(!email||seen.has(email))continue;seen.add(email);const option=document.createElement("option");option.value=email;option.textContent=client.label||client.email;select.append(option)}
+  if(!seen.size){const o=document.createElement("option");o.value="";o.textContent="Nenhum cliente disponível";select.append(o)}
+ }finally{loadingExistingClients=false}
 }
 async function loadEvents(){
  message("eventsMessage","A carregar eventos...");

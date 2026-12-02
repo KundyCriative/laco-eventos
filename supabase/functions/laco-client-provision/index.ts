@@ -52,8 +52,13 @@ Deno.serve(async (request: Request) => {
       const users = data.users || [];
       for (const user of users) {
         const userRole = user.app_metadata?.role;
-        if (user.email && userRole !== "admin" && userRole !== "platform_admin") {
-          clients.push({ email: user.email });
+        const isCurrentAdmin = user.id === auth.user.id;
+        const isClient = userRole !== "admin" && userRole !== "platform_admin";
+        if (user.email && (isClient || isCurrentAdmin)) {
+          clients.push({
+            email: user.email,
+            label: isCurrentAdmin ? user.email + " (a tua conta administrativa)" : user.email,
+          });
         }
       }
       if (users.length < 1000) break;
@@ -86,8 +91,9 @@ Deno.serve(async (request: Request) => {
       if ((data.users || []).length < 1000) break;
     }
     if (!existingUser) return reply(request, 404, { error: "Não existe uma conta com este email. Nenhuma conta foi criada." });
-    if (["admin","platform_admin"].includes(String((existingUser as any).app_metadata?.role || ""))) {
-      return reply(request, 400, { error: "Selecciona uma conta de cliente, não uma conta administrativa." });
+    const existingRole = String((existingUser as any).app_metadata?.role || "");
+    if (["admin","platform_admin"].includes(existingRole) && existingUser.id !== auth.user.id) {
+      return reply(request, 400, { error: "Só podes associar eventos à tua própria conta administrativa, não a outra conta administrativa." });
     }
     const { data: eventId, error: eventError } = await userClient.rpc("platform_create_event", {
       p_owner_user_id: existingUser.id,
