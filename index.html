@@ -143,6 +143,8 @@ tbody tr:hover { background: #fcfcf7; }
   .page-intro { align-items: flex-start; flex-direction: column; }
   .page-intro h2 { font-size: 31px; }
   .stats { gap: 9px; }
+  .plan-usage-grid { grid-template-columns:1fr;gap:18px; }
+  .plan-usage-value strong { font-size:27px; }
   .stat { padding: 14px; }
   .stat-number { font-size: 34px; }
   .panel-head, .panel-body { padding: 14px; }
@@ -324,6 +326,13 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
           <div class="stat"><div class="stat-top">Taxa de Presença</div><div class="stat-number" id="kpiAttendance">0%</div><div class="stat-caption">Da lotação autorizada</div></div>
         </div>
 
+        <div class="panel plan-usage-panel" id="planUsageDashboard">
+          <div class="panel-head"><h3>Utilização do plano</h3><span class="plan-usage-plan" id="planUsagePlan">A carregar plano...</span></div>
+          <div class="panel-body"><div class="plan-usage-grid">
+            <div><div class="plan-usage-label">Convidados registados</div><div class="plan-usage-value"><strong id="planGuestCount">0</strong><span id="planGuestLimit">/ —</span></div><div class="plan-usage-track"><span id="planGuestBar"></span></div><div class="plan-usage-caption" id="planGuestRemaining">A carregar utilização</div></div>
+            <div><div class="plan-usage-label">Utilizadores com acesso</div><div class="plan-usage-value"><strong id="planMemberCount">—</strong><span id="planMemberLimit">/ —</span></div><div class="plan-usage-track"><span id="planMemberBar"></span></div><div class="plan-usage-caption" id="planMemberRemaining">Visível ao responsável do evento</div></div>
+          </div><p class="plan-usage-note" id="planUsageNote">Os limites são aplicados também na base de dados.</p></div>
+        </div>
         <div class="panel">
           <div class="panel-head">
             <h3>Atalhos Rápidos de Operação</h3>
@@ -359,6 +368,13 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
           </div>
         </div>
 
+        <div class="panel plan-usage-panel" id="planUsageGuests">
+          <div class="panel-head"><h3>Utilização do plano</h3><span class="plan-usage-plan" id="planUsagePlanGuests">A carregar plano...</span></div>
+          <div class="panel-body"><div class="plan-usage-grid">
+            <div><div class="plan-usage-label">Convidados registados</div><div class="plan-usage-value"><strong id="planGuestCountGuests">0</strong><span id="planGuestLimitGuests">/ —</span></div><div class="plan-usage-track"><span id="planGuestBarGuests"></span></div><div class="plan-usage-caption" id="planGuestRemainingGuests">A carregar utilização</div></div>
+            <div><div class="plan-usage-label">Utilizadores com acesso</div><div class="plan-usage-value"><strong id="planMemberCountGuests">—</strong><span id="planMemberLimitGuests">/ —</span></div><div class="plan-usage-track"><span id="planMemberBarGuests"></span></div><div class="plan-usage-caption" id="planMemberRemainingGuests">Visível ao responsável do evento</div></div>
+          </div><p class="plan-usage-note" id="planUsageNoteGuests">Os limites são aplicados também na base de dados.</p></div>
+        </div>
         <div class="panel">
           <div class="panel-head">
             <h3 id="guestsCountTitle">Convidados Cadastrados</h3>
@@ -597,6 +613,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
   let activeEventRole = null;
   let eventMemberships = [];
   let activeSubscription = null;
+  let activePlanMemberCount = null;
   let currentUserRole = null;
   let legacyMode = true;
   let guestsCacheKey = GUESTS_CACHE_KEY;
@@ -791,7 +808,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
     if (!user) throw new Error('Sessão expirada. Entre novamente.');
     currentUserRole = user.app_metadata?.role || currentUserRole;
     const { data, error } = await sb.from('event_members')
-      .select('event_id,role,events(id,slug,event_type,celebrant_age,couple_one,couple_two,event_date,event_time,venue_name,venue_address,city,invite_title,invite_message,theme,status,event_subscriptions(status,starts_at,expires_at))')
+      .select('event_id,role,events(id,slug,event_type,celebrant_age,couple_one,couple_two,event_date,event_time,venue_name,venue_address,city,invite_title,invite_message,theme,status,event_subscriptions(status,starts_at,expires_at,plan_code))')
       .eq('user_id', user.id);
     if (error) {
       if (currentUserRole === 'admin') { legacyMode = true; activeEvent = null; guestsCacheKey = GUESTS_CACHE_KEY; return; }
@@ -816,6 +833,13 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
     if (mobileHistoryNav) mobileHistoryNav.style.display = historyAllowed ? 'flex' : 'none';
      renderEventSwitcher(memberships, selected.event_id);
     activeSubscription = Array.isArray(activeEvent.event_subscriptions) ? activeEvent.event_subscriptions[0] : activeEvent.event_subscriptions;
+    activePlanMemberCount = null;
+    if (['owner','admin'].includes(activeEventRole)) {
+      const { count, error: memberCountError } = await sb.from('event_members')
+        .select('user_id', { count: 'exact', head: true })
+        .eq('event_id', activeEvent.id);
+      if (!memberCountError && Number.isInteger(count)) activePlanMemberCount = count;
+    }
     guestsCacheKey = `${GUESTS_CACHE_KEY}:${activeEvent.id}`;
     if (activeEvent.status === 'suspended' || activeEvent.status === 'archived') throw new Error('Este evento está suspenso ou arquivado. Contacte a administração Laço.');
     if (currentUserRole === 'admin' || currentUserRole === 'platform_admin') {
@@ -933,7 +957,44 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
     const attendanceRate = totalQuota > 0 ? Math.min(100, Math.round((totalEntered / totalQuota) * 100)) : 0;
     document.getElementById('kpiAttendance').textContent = attendanceRate + '%';
 
+    renderPlanUsage();
     renderGuestsTable();
+  }
+
+
+  function renderPlanUsage() {
+    if (!activeEvent) {
+      ['planUsageDashboard','planUsageGuests'].forEach(id => { const el=document.getElementById(id); if(el) el.hidden=true; });
+      return;
+    }
+    const eventType=activeEvent.event_type||'wedding';
+    const plan=activeSubscription?.plan_code||'starter';
+    const planNames={starter:'Starter',premium:'Premium',assistido:'Assistido',founder:'Founder · Piloto'};
+    const limits={starter:{birthday:100,engagement:150,wedding:250,members:2},premium:{birthday:200,engagement:300,wedding:500,members:4},assistido:{birthday:300,engagement:500,wedding:800,members:6},founder:{birthday:500,engagement:500,wedding:500,members:6}};
+    const selected=limits[plan]||limits.starter;
+    const maxGuests=selected[eventType]||selected.wedding;
+    const maxMembers=selected.members;
+    const usedGuests=guests.length;
+    const remaining=Math.max(0,maxGuests-usedGuests);
+    const pct=Math.min(100,Math.round(usedGuests/maxGuests*100));
+    const typeNames={birthday:'Aniversário',engagement:'Noivado',wedding:'Casamento'};
+    const canSeeMembers=['owner','admin'].includes(activeEventRole);
+    ['planUsageDashboard','planUsageGuests'].forEach((id,index)=>{
+      const root=document.getElementById(id); if(!root)return; root.hidden=false;
+      const suffix=index===0?'':'Guests';
+      const put=(base,value)=>{const el=document.getElementById(base+suffix);if(el)el.textContent=value;};
+      put('planUsagePlan',(planNames[plan]||'Starter')+' · '+(typeNames[eventType]||'Evento'));
+      put('planGuestCount',String(usedGuests));
+      put('planGuestLimit','/ '+maxGuests);
+      put('planGuestRemaining',remaining===0?'Limite atingido':remaining+' registo(s) disponível(eis)');
+      const guestBar=document.getElementById('planGuestBar'+suffix); if(guestBar)guestBar.style.width=pct+'%';
+      put('planMemberCount',canSeeMembers&&activePlanMemberCount!==null?String(activePlanMemberCount):'—');
+      put('planMemberLimit','/ '+maxMembers);
+      put('planMemberRemaining',!canSeeMembers?'Consulte o responsável do evento':activePlanMemberCount===null?'Não foi possível obter a contagem':Math.max(0,maxMembers-activePlanMemberCount)+' acesso(s) disponível(eis)');
+      const memberBar=document.getElementById('planMemberBar'+suffix);
+      if(memberBar)memberBar.style.width=canSeeMembers&&activePlanMemberCount!==null?Math.min(100,Math.round(activePlanMemberCount/maxMembers*100))+'%':'0%';
+      put('planUsageNote',!navigator.onLine?'Sem ligação: os dados podem não estar actualizados.':'O limite de convidados é por registo de convite. Cada contratação cobre 1 evento.');
+    });
   }
 
   window.renderGuestsTable = function() {
@@ -1044,6 +1105,12 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
 
   // --- CRIAÇÃO E EDIÇÃO SEGURA DE CONVIDADOS ---
   window.showGuestModal = function() {
+    if (activeEvent && !legacyMode) {
+      const plan=activeSubscription?.plan_code||'starter';
+      const limits={starter:{birthday:100,engagement:150,wedding:250},premium:{birthday:200,engagement:300,wedding:500},assistido:{birthday:300,engagement:500,wedding:800},founder:{birthday:500,engagement:500,wedding:500}};
+      const max=(limits[plan]||limits.starter)[activeEvent.event_type]||250;
+      if(guests.length>=max){alert('O limite do plano foi atingido ('+max+' convidados). Para adicionar mais, solicite a actualização do plano à administração Laço.');return;}
+    }
     document.getElementById('mGuestId').value = '';
     document.getElementById('modalGuestTitle').textContent = 'Registar Convidado / Família';
     document.getElementById('mName').value = '';
