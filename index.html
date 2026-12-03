@@ -78,7 +78,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .btn-danger { background: #fff0ef; color: var(--red); border-color: #f3d4d1; }
 .btn-small { font-size: 11px; padding: 6px 9px; border-radius: 6px; }
 
-.stats { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 14px; margin-bottom: 24px; }
+.stats { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 14px; margin-bottom: 24px; }
 .stat { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 20px; position: relative; }
 .stat:first-child { background: var(--green); border-color: var(--green); color: #fff; }
 .stat:first-child .stat-top, .stat:first-child .stat-caption { color: #bbd3c5; }
@@ -317,6 +317,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
           <div class="stat"><div class="stat-top">Lotação Total</div><div class="stat-number" id="kpiQuotas">0</div><div class="stat-caption">Pessoas autorizadas</div></div>
           <div class="stat"><div class="stat-top">Presenças Confirmadas</div><div class="stat-number" id="kpiEntered" style="color:var(--green)">0</div><div class="stat-caption">Já deram entrada</div></div>
           <div class="stat"><div class="stat-top">Vagas Pendentes</div><div class="stat-number" id="kpiRemaining" style="color:var(--gold-dark)">0</div><div class="stat-caption">Por comparecer</div></div>
+          <div class="stat"><div class="stat-top">Taxa de Presença</div><div class="stat-number" id="kpiAttendance">0%</div><div class="stat-caption">Da lotação autorizada</div></div>
         </div>
 
         <div class="panel">
@@ -876,6 +877,8 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
     document.getElementById('kpiQuotas').textContent = totalQuota;
     document.getElementById('kpiEntered').textContent = totalEntered;
     document.getElementById('kpiRemaining').textContent = Math.max(0, totalQuota - totalEntered);
+    const attendanceRate = totalQuota > 0 ? Math.min(100, Math.round((totalEntered / totalQuota) * 100)) : 0;
+    document.getElementById('kpiAttendance').textContent = attendanceRate + '%';
 
     renderGuestsTable();
   }
@@ -1225,13 +1228,21 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
       if (/^[\s]*[=+\-@]/.test(text)) text = "'" + text;
       return '"' + text.replace(/"/g, '""') + '"';
     };
-    const header = ["Nome", "Telefone", "Vagas", "Entraram", "Mesa", "Codigo"].map(csvCell).join(";");
-    const body = guests.map(g => [g.name, g.phone, g.quota, g.used, g.table_name, g.token].map(csvCell).join(";")).join("\n");
-    const blob = new Blob(["\ufeff" + header + body], { type: "text/csv;charset=utf-8;" });
+    const header = ["Nome", "Telefone", "Vagas", "Entraram", "Por Comparecer", "Estado", "Mesa", "Codigo"].map(csvCell).join(";");
+    const body = guests.map(g => {
+      const quota = Math.max(0, parseInt(g.quota, 10) || 0);
+      const used = Math.max(0, parseInt(g.used, 10) || 0);
+      const remaining = Math.max(0, quota - used);
+      const status = used >= quota && quota > 0 ? "Completo" : used > 0 ? "Parcial" : "Pendente";
+      return [g.name, g.phone, quota, used, remaining, status, g.table_name, g.token].map(csvCell).join(";");
+    }).join("\n");
+    const blob = new Blob(["\ufeff" + header + "\n" + body], { type: "text/csv;charset=utf-8;" });
     const a = document.createElement('a');
+    const eventName = (activeEvent ? eventDisplayName(activeEvent) : "evento").normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0,50);
     a.href = URL.createObjectURL(blob);
-    a.download = `convidados_${new Date().toISOString().slice(0,10)}.csv`;
+    a.download = "convidados_" + (eventName || "evento") + "_" + new Date().toISOString().slice(0,10) + ".csv";
     a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
 
   // --- ACESSIBILIDADE E NAVEGAÇÃO ---
