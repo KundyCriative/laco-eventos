@@ -3,6 +3,12 @@
 -- Não altera dados existentes; impede apenas novas inclusões acima da quota.
 begin;
 
+alter table public.event_subscriptions
+  drop constraint if exists event_subscriptions_plan_code_check;
+alter table public.event_subscriptions
+  add constraint event_subscriptions_plan_code_check
+  check (plan_code in ('founder','starter','premium','assistido'));
+
 create or replace function private.event_plan_limits(p_event_id uuid)
 returns table(max_guests integer, max_members integer)
 language plpgsql
@@ -114,10 +120,15 @@ begin
   select l.max_members into v_max
   from private.event_plan_limits(new.event_id) l;
 
-  select count(*)::integer into v_count
-  from public.event_members
-  where event_id = new.event_id
-    and (tg_op <> 'UPDATE' or user_id <> old.user_id);
+  if tg_op = 'UPDATE' then
+    select count(*)::integer into v_count
+    from public.event_members
+    where event_id = new.event_id and user_id <> old.user_id;
+  else
+    select count(*)::integer into v_count
+    from public.event_members
+    where event_id = new.event_id;
+  end if;
 
   if v_count >= v_max then
     raise exception 'Limite do plano atingido: este evento permite no máximo % utilizadores, incluindo o responsável.', v_max
