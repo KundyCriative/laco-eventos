@@ -809,6 +809,11 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
       : (memberships.find(x => x.role === 'owner' || x.role === 'admin') || memberships[0]);
     if (requestedEventId && !selected) throw new Error('Esta conta não tem permissão para abrir o evento solicitado.');
     activeEvent = selected.events; activeEventRole = selected.role; legacyMode = false;
+    const historyAllowed = ['owner','admin'].includes(activeEventRole);
+    const historyNav = document.getElementById('historyNavButton');
+    const mobileHistoryNav = document.getElementById('mobileHistoryNavButton');
+    if (historyNav) historyNav.style.display = historyAllowed ? 'flex' : 'none';
+    if (mobileHistoryNav) mobileHistoryNav.style.display = historyAllowed ? 'flex' : 'none';
      renderEventSwitcher(memberships, selected.event_id);
     activeSubscription = Array.isArray(activeEvent.event_subscriptions) ? activeEvent.event_subscriptions[0] : activeEvent.event_subscriptions;
     guestsCacheKey = `${GUESTS_CACHE_KEY}:${activeEvent.id}`;
