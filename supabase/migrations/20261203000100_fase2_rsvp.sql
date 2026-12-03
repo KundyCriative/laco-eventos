@@ -106,7 +106,7 @@ begin
   if p_token is null or length(trim(p_token)) < 12 then
     return json_build_object('ok', false, 'reason', 'invalid_token');
   end if;
-  if p_status not in ('accepted', 'declined') then
+  if p_status is null or p_status not in ('accepted', 'declined') then
     return json_build_object('ok', false, 'reason', 'invalid_response');
   end if;
 
