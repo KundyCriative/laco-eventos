@@ -1261,7 +1261,8 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
 
     const cfg = loadStoredConfig();
     document.getElementById('pdfEventTitle').textContent = cfg.title;
-    document.getElementById('pdfMonogram').textContent = cfg.title.split('&').map(s => s.trim()[0] || '').join(' & ') || 'K & J';
+    applyConfigToInterface(cfg);
+    document.getElementById('pdfMonogram').textContent = cfg.theme?.monogram || cfg.title.split('&').map(s => s.trim()[0] || '').join(' & ') || 'L';
     document.getElementById('pdfGuestName').textContent = g.name;
     document.getElementById('pdfGuestQuota').textContent = `${g.quota} pessoa(s)`;
     document.getElementById('pdfGuestTable').textContent = g.table_name || 'Livre';
