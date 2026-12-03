@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="pt-AO">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#183b35">
+<meta name="robots" content="noindex, nofollow">
+<title>Convite | Laço</title>
+
+<!-- Open Graph (actualizado dinamicamente) -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Laço">
+<meta id="ogTitle" property="og:title" content="Convite">
+<meta id="ogDescription" property="og:description" content="">
+<meta id="ogUrl" property="og:url" content="">
+<meta name="twitter:card" content="summary_large_image">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+:root {
+  --ink: #1c302c;
+  --muted: #697873;
+  --green: #183b35;
+  --green2: #24544a;
+  --gold: #c5a56b;
+  --gold-dark: #8e723e;
+  --cream: #f7f5f0;
+  --paper: #fffefa;
+  --line: #e6e4dc;
+  --shadow: 0 20px 50px rgba(22,44,38,.08);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { min-height: 100%; }
+body {
+  background: var(--cream);
+  font-family: 'DM Sans', system-ui, sans-serif;
+  color: var(--ink);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---- Estados ---- */
+.state {
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 18px;
+  text-align: center;
+}
+.state-card {
+  max-width: 380px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 36px 28px;
+  box-shadow: var(--shadow);
+}
+.state-card h1 {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 28px;
+  font-weight: 600;
+  color: var(--green);
+  margin-bottom: 10px;
+}
+.state-card p { color: var(--muted); font-size: 14px; }
+.state-card .spinner {
+  width: 36px; height: 36px;
+  border: 3px solid var(--line);
+  border-top-color: var(--gold);
+  border-radius: 50%;
+  margin: 0 auto 18px;
+  animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---- Página do convite ---- */
+.page {
+  min-height: 100dvh;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  padding: 28px 16px 48px;
+}
+.page.show { display: flex; }
+
+.invite {
+  width: min(100%, 440px);
+  background: var(--paper);
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  padding: 42px 32px 36px;
+  text-align: center;
+  box-shadow: var(--shadow);
+  position: relative;
+  overflow: hidden;
+}
+
+/* Modelos visuais */
+.invite.template-classic {
+  background: #fffdf9;
+  border-color: #e8dcc0;
+  border-radius: 14px;
+}
+.invite.template-botanical {
+  background: #f3f7f0;
+  border-style: double;
+  border-width: 5px;
+  border-color: #c5d4c0;
+  border-radius: 4px;
+}
+.invite.template-modern {
+  background: #ffffff;
+  border-radius: 4px;
+  border-color: #dfe4e1;
+}
+
+.invite.template-botanical::before,
+.invite.template-botanical::after {
+  content: "";
+  position: absolute;
+  width: 70px; height: 70px;
+  opacity: .12;
+  background: radial-gradient(circle, var(--accent, #c5a56b) 0%, transparent 70%);
+}
+.invite.template-botanical::before { top: -10px; left: -10px; }
+.invite.template-botanical::after { bottom: -10px; right: -10px; }
+
+.eyebrow {
+  font-size: 11px;
+  letter-spacing: .22em;
+  text-transform: uppercase;
+  color: var(--gold-dark);
+  font-weight: 600;
+  margin-bottom: 18px;
+}
+
+.monogram {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 42px;
+  font-weight: 500;
+  color: var(--accent, #8e723e);
+  margin-bottom: 8px;
+  letter-spacing: .04em;
+  line-height: 1;
+}
+.invite.template-modern .monogram {
+  font-family: 'DM Sans', sans-serif;
+  font-weight: 600;
+  font-size: 28px;
+  letter-spacing: .12em;
+}
+
+.title {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: clamp(28px, 7vw, 36px);
+  font-weight: 600;
+  color: var(--primary, #183b35);
+  line-height: 1.15;
+  margin-bottom: 6px;
+}
+.invite.template-modern .title {
+  font-family: 'DM Sans', sans-serif;
+  font-weight: 600;
+  letter-spacing: -.01em;
+}
+
+.subtitle {
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: 28px;
+}
+
+.divider {
+  width: 48px;
+  height: 1px;
+  background: var(--gold);
+  margin: 0 auto 28px;
+  opacity: .7;
+}
+.invite.template-modern .divider {
+  width: 32px;
+  background: var(--primary, #183b35);
+}
+
+.details {
+  display: grid;
+  gap: 18px;
+  margin-bottom: 28px;
+}
+.detail {
+  display: grid;
+  gap: 3px;
+}
+.detail-label {
+  font-size: 10px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 600;
+}
+.detail-value {
+  font-size: 15px;
+  color: var(--ink);
+  font-weight: 500;
+}
+.detail-value.date {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--primary, #183b35);
+}
+
+.message {
+  font-size: 14px;
+  color: #4a5c55;
+  line-height: 1.65;
+  font-style: italic;
+  max-width: 32em;
+  margin: 0 auto 8px;
+}
+.invite.template-modern .message {
+  font-style: normal;
+  font-size: 13.5px;
+}
+
+.footer {
+  margin-top: 36px;
+  font-size: 11px;
+  color: #9aabA3;
+  letter-spacing: .04em;
+}
+.footer a {
+  color: inherit;
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+}
+.footer a:hover { border-bottom-color: currentColor; }
+
+@media (max-width: 420px) {
+  .invite { padding: 34px 22px 30px; }
+  .monogram { font-size: 36px; }
+  .title { font-size: 28px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner { animation: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- Estado: a carregar -->
+<div id="stateLoading" class="state">
+  <div class="state-card">
+    <div class="spinner" aria-hidden="true"></div>
+    <p>A carregar o convite…</p>
+  </div>
+</div>
+
+<!-- Estado: não encontrado -->
+<div id="stateNotFound" class="state" style="display:none">
+  <div class="state-card">
+    <h1>Convite não encontrado</h1>
+    <p>O link que abriu não corresponde a nenhum evento activo.</p>
+  </div>
+</div>
+
+<!-- Estado: indisponível -->
+<div id="stateUnavailable" class="state" style="display:none">
+  <div class="state-card">
+    <h1>Convite indisponível</h1>
+    <p>Este convite já não se encontra disponível de momento.</p>
+  </div>
+</div>
+
+<!-- Página do convite -->
+<div id="page" class="page">
+  <article id="inviteCard" class="invite template-classic" aria-label="Convite">
+    <div class="eyebrow" id="eyebrow">Convite</div>
+    <div class="monogram" id="monogram" hidden></div>
+    <h1 class="title" id="title">—</h1>
+    <p class="subtitle" id="subtitle"></p>
+    <div class="divider" aria-hidden="true"></div>
+
+    <div class="details">
+      <div class="detail" id="detailDate" hidden>
+        <span class="detail-label">Data</span>
+        <span class="detail-value date" id="dateValue">—</span>
+      </div>
+      <div class="detail" id="detailTime" hidden>
+        <span class="detail-label">Hora</span>
+        <span class="detail-value" id="timeValue">—</span>
+      </div>
+      <div class="detail" id="detailVenue" hidden>
+        <span class="detail-label">Local</span>
+        <span class="detail-value" id="venueValue">—</span>
+      </div>
+    </div>
+
+    <p class="message" id="message" hidden></p>
+  </article>
+
+  <p class="footer">
+    Feito com <a href="https://github.com/KundyCriative/laco-eventos" target="_blank" rel="noopener">Laço</a>
+  </p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  const SUPABASE_URL = 'https://twrpzyopfcftxnthrqzl.supabase.co';
+  const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR3cnB6eW9wZmNmdHhudGhycXpsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMwMDg2NTIsImV4cCI6MjEwODU4NDY1Mn0.NPCIoiATAQR3Wtd0KV_46OxeJhWO8aX8V2YdtnAYtU8';
+
+  const $ = (id) => document.getElementById(id);
+
+  function getSlug() {
+    // Preferência: ?slug=xxx  ou  path /c/xxx  ou  /convite.html/xxx
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('slug')) return params.get('slug').trim().toLowerCase();
+
+    const path = window.location.pathname.replace(/\/+$/, '');
+    const parts = path.split('/').filter(Boolean);
+    // /c/kiany-julieta  ou  /convite.html com último segmento
+    const idx = parts.findIndex(p => p === 'c' || p === 'convite.html');
+    if (idx >= 0 && parts[idx + 1]) return parts[idx + 1].toLowerCase();
+    if (parts.length && parts[parts.length - 1] !== 'convite.html') {
+      return parts[parts.length - 1].toLowerCase();
+    }
+    return null;
+  }
+
+  function showState(id) {
+    ['stateLoading', 'stateNotFound', 'stateUnavailable', 'page'].forEach(s => {
+      const el = $(s);
+      if (!el) return;
+      el.style.display = (s === id) ? (s === 'page' ? 'flex' : 'flex') : 'none';
+    });
+  }
+
+  function formatDate(isoDate) {
+    if (!isoDate) return null;
+    try {
+      const d = new Date(isoDate + 'T12:00:00');
+      return d.toLocaleDateString('pt-AO', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric'
+      });
+    } catch {
+      return isoDate;
+    }
+  }
+
+  function formatTime(t) {
+    if (!t) return null;
+    // t pode ser "16:00:00" ou "16:00"
+    const parts = String(t).split(':');
+    if (parts.length >= 2) return parts[0].padStart(2, '0') + ':' + parts[1].padStart(2, '0');
+    return t;
+  }
+
+  function buildTitle(data) {
+    if (data.invite_title) return data.invite_title;
+    if (data.event_type === 'birthday') {
+      return data.celebrant_age
+        ? `Aniversário de ${data.couple_one} · ${data.celebrant_age} anos`
+        : `Aniversário de ${data.couple_one}`;
+    }
+    if (data.event_type === 'engagement') {
+      return `${data.couple_one} & ${data.couple_two}`;
+    }
+    return `${data.couple_one} & ${data.couple_two}`;
+  }
+
+  function buildEyebrow(data) {
+    if (data.event_type === 'birthday') return 'Aniversário';
+    if (data.event_type === 'engagement') return 'Noivado';
+    return 'Casamento';
+  }
+
+  function applyTheme(theme) {
+    const t = theme || {};
+    const template = t.template || 'classic';
+    const primary = t.primary || '#183b35';
+    const accent = t.accent || '#c5a56b';
+
+    const card = $('inviteCard');
+    card.classList.remove('template-classic', 'template-botanical', 'template-modern');
+    card.classList.add('template-' + (['classic', 'botanical', 'modern'].includes(template) ? template : 'classic'));
+
+    card.style.setProperty('--primary', primary);
+    card.style.setProperty('--accent', accent);
+
+    document.documentElement.style.setProperty('--primary', primary);
+    document.querySelector('meta[name="theme-color"]').content = primary;
+  }
+
+  function render(data) {
+    applyTheme(data.theme);
+
+    const title = buildTitle(data);
+    document.title = title + ' | Laço';
+    $('ogTitle').content = title;
+    $('ogUrl').content = window.location.href;
+
+    $('eyebrow').textContent = buildEyebrow(data);
+    $('title').textContent = title;
+
+    // Monograma
+    const mono = (data.theme && data.theme.monogram) ? String(data.theme.monogram).trim() : '';
+    if (mono) {
+      $('monogram').textContent = mono;
+      $('monogram').hidden = false;
+    }
+
+    // Subtítulo discreto
+    if (data.event_type === 'engagement') {
+      $('subtitle').textContent = 'Celebram o noivado';
+    } else if (data.event_type === 'birthday') {
+      $('subtitle').textContent = '';
+    } else {
+      $('subtitle').textContent = 'Têm a honra de convidar';
+    }
+
+    // Data
+    const niceDate = formatDate(data.event_date);
+    if (niceDate) {
+      $('dateValue').textContent = niceDate;
+      $('detailDate').hidden = false;
+    }
+
+    // Hora
+    const niceTime = formatTime(data.event_time);
+    if (niceTime) {
+      $('timeValue').textContent = niceTime;
+      $('detailTime').hidden = false;
+    }
+
+    // Local
+    const venueParts = [data.venue_name, data.venue_address, data.city].filter(Boolean);
+    if (venueParts.length) {
+      $('venueValue').textContent = venueParts.join(' · ');
+      $('detailVenue').hidden = false;
+    }
+
+    // Mensagem
+    if (data.invite_message && data.invite_message.trim()) {
+      $('message').textContent = data.invite_message.trim();
+      $('message').hidden = false;
+    }
+
+    // Open Graph description
+    const descParts = [];
+    if (niceDate) descParts.push(niceDate);
+    if (data.city) descParts.push(data.city);
+    $('ogDescription').content = descParts.join(' · ') || 'Convite especial';
+
+    showState('page');
+  }
+
+  async function load() {
+    const slug = getSlug();
+    if (!slug) {
+      showState('stateNotFound');
+      return;
+    }
+
+    let supabase;
+    try {
+      supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+        auth: { persistSession: false, autoRefreshToken: false }
+      });
+    } catch (e) {
+      console.error(e);
+      showState('stateUnavailable');
+      return;
+    }
+
+    try {
+      const { data, error } = await supabase.rpc('get_public_invite', { p_slug: slug });
+
+      if (error) {
+        console.error(error);
+        showState('stateUnavailable');
+        return;
+      }
+
+      if (!data || !data.ok) {
+        if (data && data.reason === 'not_found') showState('stateNotFound');
+        else showState('stateUnavailable');
+        return;
+      }
+
+      render(data);
+    } catch (err) {
+      console.error(err);
+      showState('stateUnavailable');
+    }
+  }
+
+  load();
+})();
+</script>
+</body>
+</html>
