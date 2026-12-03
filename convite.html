@@ -243,6 +243,21 @@ body {
 }
 .footer a:hover { border-bottom-color: currentColor; }
 
+
+/* RSVP */
+.rsvp-box { width:min(100%,440px); margin:18px auto 0; padding:24px; background:var(--paper); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); }
+.rsvp-box h2 { font:600 25px 'Cormorant Garamond',serif; color:var(--green); margin-bottom:5px; }
+.rsvp-box p { color:var(--muted); font-size:13px; margin-bottom:15px; }
+.rsvp-field { display:grid; gap:6px; margin:12px 0; text-align:left; }
+.rsvp-field label { font-size:12px; font-weight:600; color:var(--ink); }
+.rsvp-field select { width:100%; padding:11px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--ink); }
+.rsvp-actions { display:flex; gap:9px; flex-wrap:wrap; margin-top:16px; }
+.rsvp-actions button { flex:1; min-width:130px; padding:12px 14px; border:1px solid var(--green); border-radius:8px; background:var(--green); color:#fff; font-weight:600; }
+.rsvp-actions button:disabled { opacity:.55; }
+.rsvp-feedback { margin-top:12px; font-size:12px; color:var(--green); min-height:18px; }
+.rsvp-feedback.error { color:#a13c36; }
+.rsvp-box[hidden] { display:none; }
+
 @media (max-width: 420px) {
   .invite { padding: 34px 22px 30px; }
   .monogram { font-size: 36px; }
@@ -307,6 +322,25 @@ body {
     <p class="message" id="message" hidden></p>
   </article>
 
+
+  <section id="rsvpBox" class="rsvp-box" hidden aria-labelledby="rsvpHeading">
+    <h2 id="rsvpHeading">Confirme a sua presença</h2>
+    <p id="rsvpGreeting">Olá! Indique se poderá estar presente.</p>
+    <div class="rsvp-field">
+      <label for="rsvpStatus">A sua resposta</label>
+      <select id="rsvpStatus">
+        <option value="accepted">Sim, vou comparecer</option>
+        <option value="declined">Não poderei comparecer</option>
+      </select>
+    </div>
+    <div class="rsvp-field" id="rsvpPeopleField">
+      <label for="rsvpPeople">Quantas pessoas irão (incluindo você)?</label>
+      <select id="rsvpPeople"></select>
+    </div>
+    <div class="rsvp-actions"><button type="button" id="rsvpSubmit">Enviar resposta</button></div>
+    <div id="rsvpFeedback" class="rsvp-feedback" role="status" aria-live="polite"></div>
+  </section>
+
   <p class="footer">
     Feito com <a href="https://github.com/KundyCriative/laco-eventos" target="_blank" rel="noopener">Laço</a>
   </p>
@@ -320,6 +354,11 @@ body {
   const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR3cnB6eW9wZmNmdHhudGhycXpsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMwMDg2NTIsImV4cCI6MjEwODU4NDY1Mn0.NPCIoiATAQR3Wtd0KV_46OxeJhWO8aX8V2YdtnAYtU8';
 
   const $ = (id) => document.getElementById(id);
+
+  function getToken() {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('token') ? params.get('token').trim() : null;
+  }
 
   function getSlug() {
     // Preferência: ?slug=xxx  ou  path /c/xxx  ou  /convite.html/xxx
@@ -467,6 +506,65 @@ body {
     showState('page');
   }
 
+
+  let rsvpClient = null;
+  let rsvpToken = null;
+  let rsvpQuota = 1;
+
+  async function loadRsvp(client, token) {
+    const { data, error } = await client.rpc('get_public_rsvp', { p_token: token });
+    if (error || !data || !data.ok) { console.warn('RSVP indisponível', error || data); return; }
+    rsvpClient = client;
+    rsvpToken = token;
+    rsvpQuota = Math.max(1, Number(data.quota) || 1);
+    $('rsvpGreeting').textContent = 'Olá, ' + data.guest_name + '! Confirme a sua presença em ' + data.event_title + '.';
+    const people = $('rsvpPeople');
+    people.innerHTML = '';
+    for (let i = 1; i <= rsvpQuota; i++) {
+      const option = document.createElement('option');
+      option.value = String(i);
+      option.textContent = i + (i === 1 ? ' pessoa' : ' pessoas');
+      people.appendChild(option);
+    }
+    $('rsvpStatus').value = data.rsvp_status === 'declined' ? 'declined' : 'accepted';
+    $('rsvpPeople').value = String(Math.min(rsvpQuota, Math.max(1, Number(data.rsvp_people) || 1)));
+    $('rsvpPeopleField').hidden = data.rsvp_status === 'declined';
+    $('rsvpFeedback').textContent = data.rsvp_status === 'pending'
+      ? 'Ainda não recebemos a sua resposta.'
+      : 'Resposta actual: ' + (data.rsvp_status === 'accepted' ? 'presença confirmada.' : 'não poderá comparecer. Pode actualizar abaixo.');
+    $('rsvpStatus').addEventListener('change', () => { $('rsvpPeopleField').hidden = $('rsvpStatus').value === 'declined'; });
+    $('rsvpSubmit').addEventListener('click', submitRsvp);
+    $('rsvpBox').hidden = false;
+  }
+
+  async function submitRsvp() {
+    const button = $('rsvpSubmit');
+    const feedback = $('rsvpFeedback');
+    button.disabled = true;
+    button.textContent = 'A guardar…';
+    feedback.classList.remove('error');
+    feedback.textContent = '';
+    try {
+      const status = $('rsvpStatus').value;
+      const people = status === 'accepted' ? Number($('rsvpPeople').value) : null;
+      const { data, error } = await rsvpClient.rpc('submit_public_rsvp', { p_token: rsvpToken, p_status: status, p_people: people });
+      if (error) throw error;
+      if (!data || !data.ok) {
+        const messages = { invalid_people:'O número de pessoas ultrapassa o limite deste convite.', unavailable:'Este evento não está disponível para confirmações neste momento.', not_found:'Este convite não foi encontrado.', invalid_response:'Seleccione uma resposta válida.' };
+        throw new Error(messages[data && data.reason] || 'Não foi possível guardar a resposta.');
+      }
+      feedback.textContent = status === 'accepted'
+        ? 'Presença confirmada para ' + data.rsvp_people + (data.rsvp_people === 1 ? ' pessoa. Obrigado!' : ' pessoas. Obrigado!')
+        : 'Resposta registada. Obrigado por nos informar.';
+    } catch (err) {
+      feedback.textContent = err.message || 'Falha ao guardar. Tente novamente.';
+      feedback.classList.add('error');
+    } finally {
+      button.disabled = false;
+      button.textContent = 'Actualizar resposta';
+    }
+  }
+
   async function load() {
     const slug = getSlug();
     if (!slug) {
@@ -501,6 +599,8 @@ body {
       }
 
       render(data);
+      const token = getToken();
+      if (token) await loadRsvp(supabase, token);
     } catch (err) {
       console.error(err);
       showState('stateUnavailable');
