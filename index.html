@@ -359,7 +359,13 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
           <div class="panel-head">
             <h3 id="guestsCountTitle">Convidados Cadastrados</h3>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-              <input type="search" id="searchGuest" oninput="renderGuestsTable()" placeholder="Pesquisar nome, mesa..." style="padding:7px 12px; border:1px solid var(--line); border-radius:6px; font-size:12px;">
+              <input type="search" id="searchGuest" oninput="renderGuestsTable()" placeholder="Pesquisar nome, mesa..." aria-label="Pesquisar convidados por nome, mesa ou telefone" style="padding:7px 12px; border:1px solid var(--line); border-radius:6px; font-size:12px;">
+              <select id="guestStatusFilter" onchange="renderGuestsTable()" aria-label="Filtrar convidados por estado" style="padding:7px 10px; border:1px solid var(--line); border-radius:6px; background:#fffefa; color:var(--ink); font-size:12px;">
+                <option value="all">Todos os estados</option>
+                <option value="pending">Por comparecer</option>
+                <option value="partial">Presença parcial</option>
+                <option value="complete">Presença completa</option>
+              </select>
               <button class="btn btn-secondary btn-small" onclick="exportCsvList()">⇩ Exportar CSV</button>
               <button class="btn btn-primary btn-small" onclick="requireAdmin(showGuestModal)">＋ Adicionar</button>
             </div>
@@ -885,15 +891,20 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
 
   window.renderGuestsTable = function() {
     const q = (document.getElementById('searchGuest')?.value || '').toLowerCase().trim();
+    const statusFilter = document.getElementById('guestStatusFilter')?.value || 'all';
     const tbody = document.getElementById('guestsTbody');
     if (!tbody) return;
     tbody.innerHTML = '';
 
-    const filtered = guests.filter(g => 
-      !q || (g.name || '').toLowerCase().includes(q) || (g.table_name || '').toLowerCase().includes(q) || (g.phone || '').includes(q)
-    );
+    const filtered = guests.filter(g => {
+      const quota = Math.max(0, parseInt(g.quota, 10) || 0);
+      const used = Math.max(0, parseInt(g.used, 10) || 0);
+      const status = used >= quota && quota > 0 ? 'complete' : used > 0 ? 'partial' : 'pending';
+      const matchesSearch = !q || (g.name || '').toLowerCase().includes(q) || (g.table_name || '').toLowerCase().includes(q) || (g.phone || '').includes(q);
+      return matchesSearch && (statusFilter === 'all' || status === statusFilter);
+    });
 
-    document.getElementById('guestsCountTitle').textContent = `Convidados (${filtered.length})`;
+    document.getElementById('guestsCountTitle').textContent = `Convidados (${filtered.length} de ${guests.length})`;
 
     if (filtered.length === 0) {
       const tr = document.createElement('tr');
