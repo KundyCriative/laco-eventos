@@ -1472,7 +1472,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
     });
     const cell = value => {
       let valueText=String(value ?? '');
-      if (/^[\\s]*[=+\\-@]/.test(valueText)) valueText="'"+valueText;
+      if (/^[\s]*(?:[=+@]|-)/.test(valueText)) valueText="'"+valueText;
       return '"'+valueText.replace(/"/g,'""')+'"';
     };
     const rows=[['Data e hora','Convidado','Pessoas admitidas','Portaria','Origem'],...filtered.map(item=>[historyDateTime(item.created_at),item.guest_name,item.count_entered,item.gate_name,item.is_offline_sync?'Offline sincronizado':'Online'])];
