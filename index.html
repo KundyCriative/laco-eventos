@@ -409,6 +409,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
                   <th>Convidado / Família</th>
                   <th>Mesa</th>
                   <th>Lotação &amp; Presença</th>
+                  <th>RSVP</th>
                   <th>Código</th>
                   <th style="text-align:right">Ações</th>
                 </tr>
@@ -1118,7 +1119,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
     if (filtered.length === 0) {
       const tr = document.createElement('tr');
       const td = document.createElement('td');
-      td.colSpan = 5;
+      td.colSpan = 6;
       td.style.textAlign = 'center';
       td.style.padding = '40px 20px';
       td.style.color = 'var(--muted)';
@@ -1159,6 +1160,13 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
       spanBadge.textContent = badgeText;
       tdStatus.appendChild(spanBadge);
 
+      const tdRsvp = document.createElement('td');
+      const rsvpBadge = document.createElement('span');
+      const rsvpState = g.rsvp_status || 'pending';
+      rsvpBadge.className = 'status ' + (rsvpState === 'accepted' ? 'status-ok' : rsvpState === 'declined' ? 'status-full' : 'status-pending');
+      rsvpBadge.textContent = rsvpState === 'accepted' ? ('Confirmado (' + (g.rsvp_people || 1) + ')') : rsvpState === 'declined' ? 'Recusado' : 'Sem resposta';
+      tdRsvp.appendChild(rsvpBadge);
+
       const tdToken = document.createElement('td');
       const code = document.createElement('code');
       code.style.fontSize = '10px';
@@ -1188,7 +1196,24 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
       btnDel.style.marginLeft = '4px';
       btnDel.onclick = () => requireAdmin(() => deleteGuest(g.id));
 
-      const waMsg = encodeURIComponent(`Olá ${g.name}! Segue o vosso convite de honra para o Casamento de ${cfg.title}. ${formatEventDate(cfg.date)} às ${formatEventTime(cfg.time)}. Local: ${cfg.venue}. Mesa: ${g.table_name || 'Livre'} (${g.quota} pessoas). Apresente o código na entrada.`);
+      const rsvpUrl = new URL('convite.html', window.location.href);
+      rsvpUrl.searchParams.set('slug', activeEvent?.slug || '');
+      rsvpUrl.searchParams.set('token', g.token);
+      const btnRsvp = document.createElement('button');
+      btnRsvp.className = 'btn btn-secondary btn-small';
+      btnRsvp.textContent = '🔗 RSVP';
+      btnRsvp.title = 'Copiar link individual de confirmação';
+      btnRsvp.style.marginLeft = '4px';
+      btnRsvp.onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(rsvpUrl.toString());
+          showToast('Link individual de confirmação copiado.');
+        } catch (e) {
+          window.prompt('Copie o link de confirmação:', rsvpUrl.toString());
+        }
+      };
+
+      const waMsg = encodeURIComponent(`Olá ${g.name}! Segue o vosso convite para ${cfg.title}. ${formatEventDate(cfg.date)} às ${formatEventTime(cfg.time)}. Local: ${cfg.venue}. Mesa: ${g.table_name || 'Livre'} (${g.quota} pessoas). Confirme a presença neste link: ${rsvpUrl.toString()}`);
       const aWa = document.createElement('a');
       aWa.className = 'btn btn-secondary btn-small';
       aWa.style.color = '#25d366';
@@ -1198,8 +1223,8 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
       aWa.rel = 'noopener';
       aWa.href = `https://wa.me/${(g.phone || '').replace(/\D/g, '')}?text=${waMsg}`;
 
-      tdActions.append(btnPdf, btnEdit, aWa, btnDel);
-      tr.append(tdName, tdTable, tdStatus, tdToken, tdActions);
+      tdActions.append(btnPdf, btnRsvp, btnEdit, aWa, btnDel);
+      tr.append(tdName, tdTable, tdStatus, tdRsvp, tdToken, tdActions);
       tbody.appendChild(tr);
     });
   };
