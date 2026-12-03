@@ -475,7 +475,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
             <div class="field"><label for="cfgVenue">Local do Salão / Endereço</label><input id="cfgVenue" value="Espaço Luanda, Talatona"></div><div class="field"><label for="cfgMessage">Mensagem do convite</label><textarea id="cfgMessage" rows="3" placeholder="Ex.: Temos a alegria de convidar-vos para celebrar connosco..."></textarea></div><div class="field"><label for="cfgMonogram">Monograma / iniciais do evento</label><input id="cfgMonogram" maxlength="24" placeholder="Ex.: A &amp; M"></div><div class="field"><label for="cfgTemplate">Modelo visual do convite</label><select id="cfgTemplate"><option value="classic">Clássico elegante</option><option value="botanical">Botânico</option><option value="modern">Moderno minimalista</option></select><small style="color:var(--muted);">A escolha altera a apresentação do convite sem modificar os dados do evento.</small></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;"><div class="field"><label for="cfgPrimary">Cor principal</label><input id="cfgPrimary" type="color" value="#183b35"></div><div class="field"><label for="cfgAccent">Cor de destaque</label><input id="cfgAccent" type="color" value="#c5a56b"></div></div>
             <p role="note" style="font-size:11px; color:#8a5b16; background:#fff7eb; border:1px solid #eedcc0; border-radius:7px; padding:10px 12px;">Nota de segurança: este PIN é apenas uma barreira visual no navegador. Não substitui autenticação real nem políticas RLS no Supabase.</p>
             <div class="field"><label for="cfgPin">PIN de Segurança do Administrador</label><input id="cfgPin" type="password" maxlength="8" value="2026" placeholder="Defina um PIN de 4 a 8 dígitos"></div>
-            <button class="btn btn-primary" onclick="saveEventConfig()">Guardar Alterações</button>
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;"><button class="btn btn-primary" id="saveEventConfigButton" onclick="saveEventConfig()">Guardar na nuvem</button><small id="eventConfigSaveStatus" role="status" aria-live="polite" style="color:var(--muted);">As alterações só ficam permanentes depois de guardar.</small></div>
           </div>
         </div>
 
@@ -904,25 +904,99 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
     document.getElementById('cfgPin').value = cfg.pin || '2026';
   }
 
+  function setEventConfigSaveStatus(message, isError = false) {
+    const status = document.getElementById('eventConfigSaveStatus');
+    if (!status) return;
+    status.textContent = message;
+    status.style.color = isError ? '#a33b32' : 'var(--muted)';
+  }
+
   window.saveEventConfig = function() {
     requireAdmin(async () => {
-      const cfg = { title:document.getElementById('cfgTitle').value.trim(), eventType:activeEvent?.event_type || 'wedding', age:document.getElementById('cfgAge').value ? Number(document.getElementById('cfgAge').value) : null, date:document.getElementById('cfgDate').value, time:document.getElementById('cfgTime').value, venue:document.getElementById('cfgVenue').value.trim(), message:document.getElementById('cfgMessage').value.trim(), theme:{primary:document.getElementById('cfgPrimary').value,accent:document.getElementById('cfgAccent').value,template:document.getElementById('cfgTemplate').value,monogram:document.getElementById('cfgMonogram').value.trim()}, pin:document.getElementById('cfgPin').value.trim() || '2026' };
-      if (!cfg.title || (cfg.eventType !== 'birthday' && !cfg.title.includes('&')) || !cfg.date || !cfg.time || !cfg.venue) return showToast(cfg.eventType === 'birthday' ? 'Preencha o nome do aniversariante, data, hora e local.' : 'Preencha os dois nomes separados por &, data, hora e local.', true);
-      if (cfg.eventType === 'birthday' && cfg.age !== null && (!Number.isInteger(cfg.age) || cfg.age < 1 || cfg.age > 120)) return showToast('A idade comemorada deve estar entre 1 e 120.', true);
+      const button = document.getElementById('saveEventConfigButton');
+      if (button?.disabled) return;
+      const cfg = {
+        title:document.getElementById('cfgTitle').value.trim(),
+        eventType:activeEvent?.event_type || 'wedding',
+        age:document.getElementById('cfgAge').value ? Number(document.getElementById('cfgAge').value) : null,
+        date:document.getElementById('cfgDate').value,
+        time:document.getElementById('cfgTime').value,
+        venue:document.getElementById('cfgVenue').value.trim(),
+        message:document.getElementById('cfgMessage').value.trim(),
+        theme:{
+          primary:document.getElementById('cfgPrimary').value,
+          accent:document.getElementById('cfgAccent').value,
+          template:document.getElementById('cfgTemplate').value,
+          monogram:document.getElementById('cfgMonogram').value.trim()
+        },
+        pin:document.getElementById('cfgPin').value.trim() || '2026'
+      };
+      if (!cfg.title || (cfg.eventType !== 'birthday' && !cfg.title.includes('&')) || !cfg.date || !cfg.time || !cfg.venue) {
+        setEventConfigSaveStatus('Preencha os campos obrigatórios antes de guardar.', true);
+        return showToast(cfg.eventType === 'birthday' ? 'Preencha o nome do aniversariante, data, hora e local.' : 'Preencha os dois nomes separados por &, data, hora e local.', true);
+      }
+      if (cfg.eventType === 'birthday' && cfg.age !== null && (!Number.isInteger(cfg.age) || cfg.age < 1 || cfg.age > 120)) {
+        setEventConfigSaveStatus('Verifique a idade indicada.', true);
+        return showToast('A idade comemorada deve estar entre 1 e 120.', true);
+      }
       if (!legacyMode && activeEvent) {
-        const names = cfg.eventType === 'birthday' ? [cfg.title, ''] : cfg.title.split('&').map(x => x.trim());
-        if (!names[0] || (cfg.eventType !== 'birthday' && (names.length !== 2 || !names[1]))) return showToast('Indique os nomes necessários para este evento.', true);
-        const payload = { couple_one:names[0], couple_two:names[1] || '', celebrant_age:cfg.eventType === 'birthday' ? cfg.age : null, invite_title:cfg.eventType === 'birthday' ? `Aniversário de ${names[0]}` : cfg.title, event_date:cfg.date, event_time:cfg.time, venue_name:cfg.venue, invite_message:cfg.message, theme:cfg.theme, updated_at:new Date().toISOString() };
-        const { data, error } = await sb.from('events').update(payload).eq('id', activeEvent.id).select().single();
-        if (error) return showToast('Não foi possível guardar na nuvem: ' + error.message, true);
-        activeEvent = { ...activeEvent, ...data };
+        if (!navigator.onLine) {
+          setEventConfigSaveStatus('Sem ligação. Nada foi enviado para a nuvem.', true);
+          return showToast('Ligue-se à internet para guardar as alterações na nuvem.', true);
+        }
+        if (!sb) {
+          setEventConfigSaveStatus('Serviço de nuvem indisponível.', true);
+          return showToast('Não foi possível ligar à nuvem.', true);
+        }
+        if (button) { button.disabled = true; button.textContent = 'A guardar…'; }
+        setEventConfigSaveStatus('A guardar e confirmar na nuvem…');
+        try {
+          const names = cfg.eventType === 'birthday' ? [cfg.title, ''] : cfg.title.split('&').map(x => x.trim());
+          if (!names[0] || (cfg.eventType !== 'birthday' && (names.length !== 2 || !names[1]))) {
+            setEventConfigSaveStatus('Indique os nomes necessários para este evento.', true);
+            return showToast('Indique os nomes necessários para este evento.', true);
+          }
+          const payload = {
+            couple_one:names[0], couple_two:names[1] || '',
+            celebrant_age:cfg.eventType === 'birthday' ? cfg.age : null,
+            invite_title:cfg.eventType === 'birthday' ? `Aniversário de ${names[0]}` : cfg.title,
+            event_date:cfg.date, event_time:cfg.time, venue_name:cfg.venue,
+            invite_message:cfg.message, theme:cfg.theme, updated_at:new Date().toISOString()
+          };
+          const { error: updateError } = await sb.from('events').update(payload).eq('id', activeEvent.id);
+          if (updateError) throw updateError;
+
+          // Confirma a persistência lendo novamente o registo directamente da base de dados.
+          const { data: savedEvent, error: readError } = await sb.from('events')
+            .select('id,couple_one,couple_two,celebrant_age,invite_title,event_date,event_time,venue_name,invite_message,theme,updated_at')
+            .eq('id', activeEvent.id).single();
+          if (readError) throw readError;
+          const confirmed = savedEvent &&
+            savedEvent.couple_one === payload.couple_one &&
+            savedEvent.couple_two === payload.couple_two &&
+            savedEvent.event_date === payload.event_date &&
+            String(savedEvent.event_time || '').slice(0,5) === String(payload.event_time || '').slice(0,5) &&
+            savedEvent.venue_name === payload.venue_name &&
+            savedEvent.invite_message === payload.invite_message &&
+            JSON.stringify(savedEvent.theme || {}) === JSON.stringify(payload.theme);
+          if (!confirmed) throw new Error('A leitura de confirmação não corresponde aos dados enviados. Tente novamente.');
+          activeEvent = { ...activeEvent, ...savedEvent };
+          applyConfigToInterface(cfg);
+          setEventConfigSaveStatus('Guardado e confirmado na nuvem.');
+          showToast('Alterações guardadas e confirmadas na nuvem.');
+        } catch (error) {
+          console.error('Falha ao guardar definições do evento:', error);
+          setEventConfigSaveStatus('Não confirmado. As alterações podem não ter sido guardadas.', true);
+          showToast('Não foi possível confirmar a gravação na nuvem: ' + (error.message || 'erro desconhecido'), true);
+        } finally {
+          if (button) { button.disabled = false; button.textContent = 'Guardar na nuvem'; }
+        }
       } else {
         localStorage.setItem(CONFIG_KEY, JSON.stringify(cfg));
         applyConfigToInterface(cfg);
-        showToast('Definições guardadas neste navegador. A sincronização por casamento será activada após a migração Laço.');
-        return;
+        setEventConfigSaveStatus('Guardado apenas neste navegador (modo legado).', true);
+        showToast('Definições guardadas neste navegador. Não estão sincronizadas na nuvem.');
       }
-      applyConfigToInterface(cfg); showToast('Definições do evento guardadas na nuvem.');
     });
   };
 
