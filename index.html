@@ -472,7 +472,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
             <div class="field"><label for="cfgEventType">Tipo de evento</label><select id="cfgEventType" disabled><option value="wedding">Casamento</option><option value="engagement">Noivado</option><option value="birthday">Aniversário</option></select></div><div class="field"><label for="cfgTitle" id="cfgTitleLabel">Nomes do casal (separados por &amp;)</label><input id="cfgTitle" value="Kiany &amp; Julieta"></div><div class="field" id="cfgAgeField" hidden><label for="cfgAge">Idade comemorada</label><input id="cfgAge" type="number" min="1" max="120" step="1" placeholder="Ex.: 30"></div>
             <div class="field"><label for="cfgDate">Data</label><input id="cfgDate" type="date" value="2026-11-27"></div>
             <div class="field"><label for="cfgTime">Hora</label><input id="cfgTime" type="time" value="16:00"></div>
-            <div class="field"><label for="cfgVenue">Local do Salão / Endereço</label><input id="cfgVenue" value="Espaço Luanda, Talatona"></div><div class="field"><label for="cfgMessage">Mensagem do convite</label><textarea id="cfgMessage" rows="3" placeholder="Ex.: Temos a alegria de convidar-vos para celebrar connosco..."></textarea></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;"><div class="field"><label for="cfgPrimary">Cor principal</label><input id="cfgPrimary" type="color" value="#183b35"></div><div class="field"><label for="cfgAccent">Cor de destaque</label><input id="cfgAccent" type="color" value="#c5a56b"></div></div>
+            <div class="field"><label for="cfgVenue">Local do Salão / Endereço</label><input id="cfgVenue" value="Espaço Luanda, Talatona"></div><div class="field"><label for="cfgMessage">Mensagem do convite</label><textarea id="cfgMessage" rows="3" placeholder="Ex.: Temos a alegria de convidar-vos para celebrar connosco..."></textarea></div><div class="field"><label for="cfgMonogram">Monograma / iniciais do evento</label><input id="cfgMonogram" maxlength="24" placeholder="Ex.: A &amp; M"></div><div class="field"><label for="cfgTemplate">Modelo visual do convite</label><select id="cfgTemplate"><option value="classic">Clássico elegante</option><option value="botanical">Botânico</option><option value="modern">Moderno minimalista</option></select><small style="color:var(--muted);">A escolha altera a apresentação do convite sem modificar os dados do evento.</small></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;"><div class="field"><label for="cfgPrimary">Cor principal</label><input id="cfgPrimary" type="color" value="#183b35"></div><div class="field"><label for="cfgAccent">Cor de destaque</label><input id="cfgAccent" type="color" value="#c5a56b"></div></div>
             <p role="note" style="font-size:11px; color:#8a5b16; background:#fff7eb; border:1px solid #eedcc0; border-radius:7px; padding:10px 12px;">Nota de segurança: este PIN é apenas uma barreira visual no navegador. Não substitui autenticação real nem políticas RLS no Supabase.</p>
             <div class="field"><label for="cfgPin">PIN de Segurança do Administrador</label><input id="cfgPin" type="password" maxlength="8" value="2026" placeholder="Defina um PIN de 4 a 8 dígitos"></div>
             <button class="btn btn-primary" onclick="saveEventConfig()">Guardar Alterações</button>
@@ -566,7 +566,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
 <!-- MODAL VISUAL DO CONVITE (GERAÇÃO CORRIGIDA DE PDF E PNG) -->
 <div id="pdfWrapper" style="display:none; position:fixed; inset:0; background:rgba(13,28,24,0.78); z-index:9999; align-items:center; justify-content:center; padding:15px; overflow-y:auto; backdrop-filter:blur(4px);">
   <div style="background:#fff; border-radius:16px; padding:18px; max-width:480px; width:100%; box-shadow:0 20px 50px rgba(0,0,0,0.4); text-align:center;">
-    <div id="pdfCard" style="background:#fffdf9; color:#183b35; font-family:Georgia,serif; border:2px solid #c5a56b; border-radius:14px; padding:24px; box-sizing:border-box; text-align:center;">
+    <div id="pdfCard" data-template="classic" style="background:#fffdf9; color:#183b35; font-family:Georgia,serif; border:2px solid #c5a56b; border-radius:14px; padding:24px; box-sizing:border-box; text-align:center;">
       <div style="border:1px solid #dfd1b6; border-radius:10px; padding:18px;">
         <div style="font-size:20px; color:#8e723e; letter-spacing:2px; margin-bottom:4px;" id="pdfMonogram">K &amp; J</div>
         <div style="font-size:9px; text-transform:uppercase; letter-spacing:3px; color:#8c7348; font-family:sans-serif; font-weight:bold;">Convite de Honra</div>
@@ -873,9 +873,12 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
     document.getElementById('topTitle').textContent = title;
     document.title = 'Painel de Gestão | ' + title;
 
-    const initials = title.split('&').map(s => s.trim()[0] || '').join(' & ') || 'K & J';
+    const initials = cfg.theme?.monogram || title.split('&').map(s => s.trim()[0] || '').join(' & ') || 'L';
     document.getElementById('brandMonogram').textContent = initials;
     document.getElementById('pdfMonogram').textContent = initials;
+    document.getElementById('cfgMonogram').value = cfg.theme?.monogram || '';
+    document.getElementById('cfgTemplate').value = cfg.theme?.template || 'classic';
+    document.getElementById('pdfCard').dataset.template = cfg.theme?.template || 'classic';
     document.getElementById('pdfEventTitle').textContent = title;
     document.getElementById('pdfDateTime').textContent = `${formatEventDate(cfg.date)} · ${formatEventTime(cfg.time)}`;
     document.getElementById('pdfVenue').textContent = cfg.venue;
@@ -889,6 +892,13 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
     document.getElementById('cfgAccent').value = cfg.theme?.accent || '#c5a56b';
     document.getElementById('pdfEventOccasion').textContent = cfg.message || ({wedding:'Celebração de Casamento',engagement:'Celebração de Noivado',birthday:'Celebração de Aniversário'}[eventType] || 'Celebração');
     document.getElementById('pdfCard').style.borderColor = cfg.theme?.accent || '#c5a56b';
+    const template = cfg.theme?.template || 'classic';
+    const card = document.getElementById('pdfCard');
+    card.style.background = template === 'botanical' ? '#f3f7f0' : template === 'modern' ? '#ffffff' : '#fffdf9';
+    card.style.borderStyle = template === 'botanical' ? 'double' : 'solid';
+    card.style.borderWidth = template === 'botanical' ? '5px' : '2px';
+    card.style.borderRadius = template === 'modern' ? '4px' : '14px';
+    card.style.fontFamily = template === 'modern' ? 'Arial,sans-serif' : 'Georgia,serif';
     document.getElementById('pdfEventTitle').style.color = cfg.theme?.primary || '#183b35';
     document.getElementById('pdfMonogram').style.color = cfg.theme?.accent || '#8e723e';
     document.getElementById('cfgPin').value = cfg.pin || '2026';
@@ -896,7 +906,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
 
   window.saveEventConfig = function() {
     requireAdmin(async () => {
-      const cfg = { title:document.getElementById('cfgTitle').value.trim(), eventType:activeEvent?.event_type || 'wedding', age:document.getElementById('cfgAge').value ? Number(document.getElementById('cfgAge').value) : null, date:document.getElementById('cfgDate').value, time:document.getElementById('cfgTime').value, venue:document.getElementById('cfgVenue').value.trim(), message:document.getElementById('cfgMessage').value.trim(), theme:{primary:document.getElementById('cfgPrimary').value,accent:document.getElementById('cfgAccent').value}, pin:document.getElementById('cfgPin').value.trim() || '2026' };
+      const cfg = { title:document.getElementById('cfgTitle').value.trim(), eventType:activeEvent?.event_type || 'wedding', age:document.getElementById('cfgAge').value ? Number(document.getElementById('cfgAge').value) : null, date:document.getElementById('cfgDate').value, time:document.getElementById('cfgTime').value, venue:document.getElementById('cfgVenue').value.trim(), message:document.getElementById('cfgMessage').value.trim(), theme:{primary:document.getElementById('cfgPrimary').value,accent:document.getElementById('cfgAccent').value,template:document.getElementById('cfgTemplate').value,monogram:document.getElementById('cfgMonogram').value.trim()}, pin:document.getElementById('cfgPin').value.trim() || '2026' };
       if (!cfg.title || (cfg.eventType !== 'birthday' && !cfg.title.includes('&')) || !cfg.date || !cfg.time || !cfg.venue) return showToast(cfg.eventType === 'birthday' ? 'Preencha o nome do aniversariante, data, hora e local.' : 'Preencha os dois nomes separados por &, data, hora e local.', true);
       if (cfg.eventType === 'birthday' && cfg.age !== null && (!Number.isInteger(cfg.age) || cfg.age < 1 || cfg.age > 120)) return showToast('A idade comemorada deve estar entre 1 e 120.', true);
       if (!legacyMode && activeEvent) {
@@ -1251,7 +1261,8 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
 
     const cfg = loadStoredConfig();
     document.getElementById('pdfEventTitle').textContent = cfg.title;
-    document.getElementById('pdfMonogram').textContent = cfg.title.split('&').map(s => s.trim()[0] || '').join(' & ') || 'K & J';
+    applyConfigToInterface(cfg);
+    document.getElementById('pdfMonogram').textContent = cfg.theme?.monogram || cfg.title.split('&').map(s => s.trim()[0] || '').join(' & ') || 'L';
     document.getElementById('pdfGuestName').textContent = g.name;
     document.getElementById('pdfGuestQuota').textContent = `${g.quota} pessoa(s)`;
     document.getElementById('pdfGuestTable').textContent = g.table_name || 'Livre';
