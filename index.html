@@ -974,11 +974,16 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
           const confirmed = savedEvent &&
             savedEvent.couple_one === payload.couple_one &&
             savedEvent.couple_two === payload.couple_two &&
+            savedEvent.celebrant_age === payload.celebrant_age &&
+            savedEvent.invite_title === payload.invite_title &&
             savedEvent.event_date === payload.event_date &&
             String(savedEvent.event_time || '').slice(0,5) === String(payload.event_time || '').slice(0,5) &&
             savedEvent.venue_name === payload.venue_name &&
             savedEvent.invite_message === payload.invite_message &&
-            JSON.stringify(savedEvent.theme || {}) === JSON.stringify(payload.theme);
+            savedEvent.theme?.primary === payload.theme.primary &&
+            savedEvent.theme?.accent === payload.theme.accent &&
+            savedEvent.theme?.template === payload.theme.template &&
+            savedEvent.theme?.monogram === payload.theme.monogram;
           if (!confirmed) throw new Error('A leitura de confirmação não corresponde aos dados enviados. Tente novamente.');
           activeEvent = { ...activeEvent, ...savedEvent };
           applyConfigToInterface(cfg);
