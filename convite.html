@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="laco-ux.css?v=20261204b">
+<link rel="stylesheet" href="laco-ux.css?v=20261204c">
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
@@ -46,7 +46,6 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* ---- Estados ---- */
 .state {
   min-height: 100dvh;
   display: flex;
@@ -81,7 +80,6 @@ body {
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* ---- Página do convite ---- */
 .page {
   min-height: 100dvh;
   display: none;
@@ -103,7 +101,6 @@ body {
   overflow: hidden;
 }
 
-/* Modelos visuais */
 .invite.template-classic {
   background: #fffdf9;
   border-color: #e8dcc0;
@@ -244,8 +241,6 @@ body {
 }
 .footer a:hover { border-bottom-color: currentColor; }
 
-
-/* RSVP */
 .rsvp-box { width:min(100%,440px); margin:18px auto 0; padding:24px; background:var(--paper); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); }
 .rsvp-box h2 { font:600 25px 'Cormorant Garamond',serif; color:var(--green); margin-bottom:5px; }
 .rsvp-box p { color:var(--muted); font-size:13px; margin-bottom:15px; }
@@ -272,7 +267,6 @@ body {
 </head>
 <body>
 
-<!-- Estado: a carregar -->
 <div id="stateLoading" class="state">
   <div class="state-card">
     <div class="spinner" aria-hidden="true"></div>
@@ -280,7 +274,6 @@ body {
   </div>
 </div>
 
-<!-- Estado: não encontrado -->
 <div id="stateNotFound" class="state" style="display:none">
   <div class="state-card">
     <h1>Convite não encontrado</h1>
@@ -288,7 +281,6 @@ body {
   </div>
 </div>
 
-<!-- Estado: indisponível -->
 <div id="stateUnavailable" class="state" style="display:none">
   <div class="state-card">
     <h1>Convite indisponível</h1>
@@ -296,7 +288,6 @@ body {
   </div>
 </div>
 
-<!-- Página do convite -->
 <div id="page" class="page">
   <article id="inviteCard" class="invite template-classic" aria-label="Convite">
     <div class="eyebrow" id="eyebrow">Convite</div>
@@ -322,7 +313,6 @@ body {
 
     <p class="message" id="message" hidden></p>
   </article>
-
 
   <section id="rsvpBox" class="rsvp-box" hidden aria-labelledby="rsvpHeading">
     <h2 id="rsvpHeading">Confirme a sua presença</h2>
@@ -366,7 +356,6 @@ body {
     const fromQuery = params.get('slug');
     if (fromQuery && fromQuery.trim()) return fromQuery.trim().toLowerCase();
 
-    // URL limpa: /c/kiany-julieta  (com ou sem barra final)
     const path = window.location.pathname.replace(/\/+$/, '');
     const parts = path.split('/').filter(Boolean);
 
@@ -375,7 +364,6 @@ body {
       return decodeURIComponent(parts[cIdx + 1]).toLowerCase();
     }
 
-    // Fallback legado: /convite.html/slug ou último segmento
     const htmlIdx = parts.findIndex(function (p) { return p === 'convite.html'; });
     if (htmlIdx >= 0 && parts[htmlIdx + 1]) {
       return decodeURIComponent(parts[htmlIdx + 1]).toLowerCase();
