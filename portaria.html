@@ -403,6 +403,18 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
     document.title = `Portaria | ${title}`;
   }
 
+  function clearPortariaGuestCaches() {
+    try {
+      Object.keys(localStorage).forEach((key) => {
+        if (key === 'PORTARIA_CACHE_GUESTS' || key.startsWith('PORTARIA_CACHE_GUESTS:')) {
+          localStorage.removeItem(key);
+        }
+      });
+    } catch (error) {
+      console.warn('Não foi possível limpar todas as caches locais da portaria:', error);
+    }
+  }
+
   async function loadGuests() {
     const pill = document.getElementById('syncPill');
     if (sb && navigator.onLine) {
@@ -598,11 +610,32 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
 
     try {
       const rpcName = legacyMode ? 'process_checkin' : 'process_event_checkin';
-      const rpcArgs = { p_token:token, p_count:Number(count), p_checkin_uuid:createCheckinId(), p_gate:'Portaria Principal' };
+      // Reutiliza o mesmo identificador quando a resposta da rede é incerta.
+      // Assim, repetir a operação não duplica a entrada já gravada no servidor.
+      const pendingKey = `LACO_CHECKIN_PENDING:${activeEventId || 'legacy'}:${g.id}:${Number(count)}`;
+      let checkinUuid = null;
+      try {
+        // sessionStorage is isolated per tab, avoiding collisions between two
+        // independent portaria sessions on the same device.
+        checkinUuid = sessionStorage.getItem(pendingKey);
+        if (!checkinUuid) {
+          checkinUuid = createCheckinId();
+          sessionStorage.setItem(pendingKey, checkinUuid);
+        }
+      } catch (storageError) {
+        console.error('Não foi possível persistir a chave de idempotência:', storageError);
+        box.className = 'scan-result warning';
+        box.textContent = 'Não foi possível preparar uma tentativa segura. Verifique o armazenamento do navegador e tente novamente.';
+        showToast('Check-in bloqueado por segurança.', true);
+        lastScanned = null;
+        return;
+      }
+      const rpcArgs = { p_token:token, p_count:Number(count), p_checkin_uuid:checkinUuid, p_gate:'Portaria Principal' };
       if (!legacyMode && activeEventId) rpcArgs.p_event_id = activeEventId;
       const { data: res, error } = await sb.rpc(rpcName, rpcArgs);
       if (error || !res || !res.success) {
         if (res && res.reason === 'exhausted') {
+          try { sessionStorage.removeItem(pendingKey); } catch (storageError) {}
           playSound('err');
           box.className = 'scan-result warning';
           box.textContent = 'Lotação esgotada: este convite já atingiu o limite noutra porta.';
@@ -612,6 +645,9 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
         throw error || new Error((res && res.message) || 'O servidor não confirmou a entrada.');
       }
 
+      try { sessionStorage.removeItem(pendingKey); } catch (storageError) {
+        console.warn('Não foi possível limpar a chave de idempotência concluída:', storageError);
+      }
       playSound('ok');
       g.used = Number(res.new_used);
       box.className = 'scan-result success';
@@ -713,7 +749,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
     }
     html5Scanner = null; camActive = false; lastScanned = null;
     try { if (sb) await sb.auth.signOut(); } catch (e) { console.warn("Falha ao terminar sessão remota:", e); }
-    localStorage.removeItem(guestCacheKey);
+    clearPortariaGuestCaches();
     guests = [];
     document.body.classList.remove("auth-ready");
     document.getElementById("authGate").style.display = "flex";
