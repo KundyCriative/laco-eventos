@@ -2,11 +2,11 @@
   "rewrites": [
     {
       "source": "/c/:slug",
-      "destination": "/convite.html?slug=:slug"
+      "destination": "/api/invite?slug=:slug"
     },
     {
       "source": "/c/:slug/",
-      "destination": "/convite.html?slug=:slug"
+      "destination": "/api/invite?slug=:slug"
     }
   ],
   "headers": [
@@ -15,7 +15,20 @@
       "headers": [
         {
           "key": "Cache-Control",
-          "value": "public, max-age=60, s-maxage=60"
+          "value": "public, max-age=60, s-maxage=120"
+        }
+      ]
+    },
+    {
+      "source": "/og-default.svg",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400, s-maxage=86400"
+        },
+        {
+          "key": "Content-Type",
+          "value": "image/svg+xml; charset=utf-8"
         }
       ]
     }

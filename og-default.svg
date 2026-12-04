@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0d2923"/>
+      <stop offset="55%" stop-color="#12372f"/>
+      <stop offset="100%" stop-color="#1c5143"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ead8b4"/>
+      <stop offset="100%" stop-color="#b58e4d"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <circle cx="1080" cy="-40" r="220" fill="none" stroke="rgba(233,220,194,0.12)" stroke-width="2"/>
+  <circle cx="1080" cy="-40" r="160" fill="none" stroke="rgba(233,220,194,0.08)" stroke-width="2"/>
+  <circle cx="80" cy="680" r="180" fill="none" stroke="rgba(233,220,194,0.1)" stroke-width="2"/>
+  <rect x="72" y="72" width="1056" height="486" rx="28" fill="none" stroke="rgba(185,149,88,0.35)" stroke-width="2"/>
+  <rect x="96" y="96" width="1008" height="438" rx="18" fill="none" stroke="rgba(185,149,88,0.18)" stroke-width="1"/>
+  <text x="600" y="280" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="72" fill="url(#gold)" letter-spacing="8">Laço</text>
+  <text x="600" y="340" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#c9d8d0" letter-spacing="6">CONVITE ESPECIAL</text>
+  <line x1="540" y1="380" x2="660" y2="380" stroke="#b99558" stroke-width="1.5" opacity="0.8"/>
+  <text x="600" y="430" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="16" fill="#8aa399" letter-spacing="3">Gestão de eventos com elegância</text>
+</svg>
