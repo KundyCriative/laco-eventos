@@ -1,6 +1,15 @@
 /* Shell estático versionado. Não armazenar respostas de API ou dados pessoais em cache. */
-const CACHE_NAME = 'laco-wedding-shell-v3';
-const APP_SHELL = ['./', './index.html', './portaria.html', './laco-admin.html', './manifest.json', './icon.svg'];
+const CACHE_NAME = 'laco-wedding-shell-v4';
+const APP_SHELL = [
+  './',
+  './index.html',
+  './portaria.html',
+  './laco-admin.html',
+  './convite.html',
+  './laco-ux.css',
+  './manifest.json',
+  './icon.svg'
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
@@ -38,7 +47,10 @@ self.addEventListener('fetch', (event) => {
         const fallback = await cache.match('./portaria.html');
         if (fallback) return fallback;
       }
-      return new Response('Conteúdo indisponível offline.', {status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}});
+      return new Response('Conteúdo indisponível offline.', {
+        status: 503,
+        headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+      });
     }
   })());
 });
