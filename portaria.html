@@ -614,21 +614,28 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
       // Assim, repetir a operação não duplica a entrada já gravada no servidor.
       const pendingKey = `LACO_CHECKIN_PENDING:${activeEventId || 'legacy'}:${g.id}:${Number(count)}`;
       let checkinUuid = null;
-      try { checkinUuid = localStorage.getItem(pendingKey); } catch (storageError) {
-        console.warn('Não foi possível consultar a chave de idempotência local:', storageError);
-      }
-      if (!checkinUuid) {
-        checkinUuid = createCheckinId();
-        try { localStorage.setItem(pendingKey, checkinUuid); } catch (storageError) {
-          console.warn('Não foi possível guardar a chave de idempotência local:', storageError);
+      try {
+        // sessionStorage is isolated per tab, avoiding collisions between two
+        // independent portaria sessions on the same device.
+        checkinUuid = sessionStorage.getItem(pendingKey);
+        if (!checkinUuid) {
+          checkinUuid = createCheckinId();
+          sessionStorage.setItem(pendingKey, checkinUuid);
         }
+      } catch (storageError) {
+        console.error('Não foi possível persistir a chave de idempotência:', storageError);
+        box.className = 'scan-result warning';
+        box.textContent = 'Não foi possível preparar uma tentativa segura. Verifique o armazenamento do navegador e tente novamente.';
+        showToast('Check-in bloqueado por segurança.', true);
+        lastScanned = null;
+        return;
       }
       const rpcArgs = { p_token:token, p_count:Number(count), p_checkin_uuid:checkinUuid, p_gate:'Portaria Principal' };
       if (!legacyMode && activeEventId) rpcArgs.p_event_id = activeEventId;
       const { data: res, error } = await sb.rpc(rpcName, rpcArgs);
       if (error || !res || !res.success) {
         if (res && res.reason === 'exhausted') {
-          try { localStorage.removeItem(pendingKey); } catch (storageError) {}
+          try { sessionStorage.removeItem(pendingKey); } catch (storageError) {}
           playSound('err');
           box.className = 'scan-result warning';
           box.textContent = 'Lotação esgotada: este convite já atingiu o limite noutra porta.';
@@ -638,7 +645,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
         throw error || new Error((res && res.message) || 'O servidor não confirmou a entrada.');
       }
 
-      try { localStorage.removeItem(pendingKey); } catch (storageError) {
+      try { sessionStorage.removeItem(pendingKey); } catch (storageError) {
         console.warn('Não foi possível limpar a chave de idempotência concluída:', storageError);
       }
       playSound('ok');
