@@ -168,6 +168,33 @@ body:has(.invite){background:radial-gradient(ellipse at 50% 0%,#e9eee8 0%,#f4f2e
 .rsvp-actions button{min-height:48px!important;border-radius:11px!important;background:var(--laco-forest)!important}
 .footer{color:#87938c!important}
 
+
+/* Acesso reservado — ecrã de entrada do cliente */
+.auth-gate{
+  background:radial-gradient(ellipse at 82% 12%,rgba(185,149,88,.2),transparent 34%),linear-gradient(135deg,#0b241e,#173e33)!important;
+}
+.auth-gate .auth-card{
+  width:min(100%,430px)!important;padding:38px!important;
+  border:1px solid #e9dfca!important;border-radius:23px!important;
+  box-shadow:0 32px 90px rgba(6,26,20,.42)!important;
+}
+.auth-gate .auth-card h2{
+  font:600 36px/1.05 "Cormorant Garamond",Georgia,serif!important;
+  color:var(--laco-forest)!important;letter-spacing:-.02em;
+}
+.auth-gate .auth-card p{font-size:13px!important;line-height:1.65!important}
+.auth-gate .auth-card label{font-size:10px!important;text-transform:uppercase;letter-spacing:.1em;color:#52645b!important}
+.auth-gate .auth-card input{
+  min-height:49px!important;border:1px solid var(--laco-line)!important;
+  border-radius:11px!important;padding:13px 14px!important;
+}
+.auth-gate .auth-card button{
+  min-height:49px!important;border-radius:11px!important;
+  background:linear-gradient(135deg,#c5a56b,#a98243)!important;
+  box-shadow:0 8px 18px rgba(169,130,67,.19)!important;font-size:13px!important;
+}
+@media(max-width:640px){.auth-gate .auth-card{padding:29px 23px!important;border-radius:20px!important}}
+
 /* Ajustes responsivos */
 @media(max-width:1050px){
   .app{grid-template-columns:minmax(0,1fr)!important}
