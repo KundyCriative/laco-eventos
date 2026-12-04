@@ -1,1 +1,79 @@
-PLACEHOLDER
+<!doctype html>
+<html lang="pt-AO">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Laço Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--ink:#1c302c;--muted:#697873;--green:#183b35;--gold:#c5a56b;--cream:#f7f5f0;--paper:#fffefa;--line:#e6e4dc}
+*{box-sizing:border-box}body{margin:0;font-family:DM Sans,system-ui,sans-serif;background:var(--cream);color:var(--ink)}
+header{background:#183b35;color:#fff;padding:18px 24px;display:flex;justify-content:space-between;align-items:center}
+.brand{font-family:Cormorant Garamond,serif;font-size:28px}.sub{font-size:10px;letter-spacing:.16em;text-transform:uppercase;opacity:.8}
+main{max-width:1100px;margin:0 auto;padding:28px 20px 60px}.card{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:18px}
+h1{font-family:Cormorant Garamond,serif;font-size:34px;margin:0 0 8px;color:var(--green)}h2{margin:0 0 14px;font-size:16px;color:var(--green)}
+label{display:block;font-size:12px;font-weight:600;margin:10px 0 6px}input,select{width:100%;padding:11px;border:1px solid var(--line);border-radius:8px;background:#fff}
+button{border:0;border-radius:8px;padding:11px 14px;background:var(--green);color:#fff;font-weight:700;cursor:pointer}button.secondary{background:#eee9df;color:var(--green)}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:10px;border-bottom:1px solid var(--line);text-align:left}th{font-size:11px;text-transform:uppercase;color:var(--muted)}
+.auth{position:fixed;inset:0;background:#10251f;display:flex;align-items:center;justify-content:center;padding:20px;z-index:50}
+.auth-card{width:min(100%,380px);background:#fff;border-radius:14px;padding:24px}.error{color:#b42318;min-height:18px;font-size:13px}
+</style>
+<link rel="stylesheet" href="laco-ux.css?v=20261204c">
+</head>
+<body>
+<header><div><div class="brand">Laço</div><div class="sub">Administração</div></div><button id="btnLogout" class="secondary" style="display:none">Sair</button></header>
+<main>
+  <h1>Painel de administração</h1>
+  <p style="color:var(--muted);margin-top:0">Gerir eventos, membros e subscrições.</p>
+  <div id="app"></div>
+</main>
+<div id="authGate" class="auth">
+  <div class="auth-card">
+    <h2 style="margin-top:0">Acesso administração</h2>
+    <p style="color:#66766f;font-size:13px">Entre com a conta de administrador Laço.</p>
+    <label for="email">Email</label>
+    <input id="email" type="email" autocomplete="username">
+    <label for="password">Palavra-passe</label>
+    <input id="password" type="password" autocomplete="current-password">
+    <button id="btnLogin" style="width:100%;margin-top:14px">Entrar</button>
+    <p id="authError" class="error"></p>
+  </div>
+</div>
+<script>
+(function(){
+  const SUPABASE_URL='https://twrpzyopfcftxnthrqzl.supabase.co';
+  const SUPABASE_ANON_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR3cnB6eW9wZmNmdHhudGhycXpsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMwMDg2NTIsImV4cCI6MjEwODU4NDY1Mn0.NPCIoiATAQR3Wtd0KV_46OxeJhWO8aX8V2YdtnAYtU8';
+  const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+  const $=id=>document.getElementById(id);
+  function showAuth(show){$('authGate').style.display=show?'flex':'none';$('btnLogout').style.display=show?'none':'inline-block';}
+  async function requireAdmin(){
+    const {data:{session}}=await sb.auth.getSession();
+    if(!session){showAuth(true);return null;}
+    const role=session.user.app_metadata&&session.user.app_metadata.role;
+    if(role!=='admin'){showAuth(true);$('authError').textContent='Conta sem permissão de administração.';return null;}
+    showAuth(false);return session;
+  }
+  async function load(){
+    const session=await requireAdmin();
+    if(!session)return;
+    const app=$('app');
+    app.innerHTML='<div class="card"><h2>Eventos</h2><div id="eventsBox">A carregar…</div></div>';
+    const {data,error}=await sb.from('events').select('id,slug,couple_one,couple_two,event_type,status,event_date').order('created_at',{ascending:false}).limit(50);
+    if(error){$('eventsBox').textContent=error.message;return;}
+    if(!data||!data.length){$('eventsBox').textContent='Sem eventos.';return;}
+    $('eventsBox').innerHTML='<table><thead><tr><th>Slug</th><th>Nome</th><th>Tipo</th><th>Estado</th><th>Data</th></tr></thead><tbody>'+data.map(e=>'<tr><td>'+e.slug+'</td><td>'+[e.couple_one,e.couple_two].filter(Boolean).join(' & ')+'</td><td>'+e.event_type+'</td><td>'+e.status+'</td><td>'+(e.event_date||'—')+'</td></tr>').join('')+'</tbody></table>';
+  }
+  $('btnLogin').onclick=async()=>{
+    $('authError').textContent='';
+    const email=$('email').value.trim(); const password=$('password').value;
+    const {error}=await sb.auth.signInWithPassword({email,password});
+    if(error){$('authError').textContent=error.message;return;} load();
+  };
+  $('btnLogout').onclick=async()=>{await sb.auth.signOut(); location.reload();};
+  sb.auth.onAuthStateChange(()=>load());
+  load();
+})();
+</script>
+</body></html>
