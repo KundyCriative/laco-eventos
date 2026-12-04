@@ -13,6 +13,7 @@ Auditoria de leitura à versão de produção e ao código da branch principal. 
 - O RPC `process_event_checkin` valida papel e acesso ao evento, bloqueia concorrência por convidado com `FOR UPDATE`, verifica quota e usa um identificador de idempotência.
 - Existe índice único para `checkin_uuid`.
 - O service worker guarda apenas o shell estático; não guarda respostas de API nem dados pessoais.
+- O logout da portaria limpa as caches locais de convidados de todos os eventos utilizados naquele dispositivo.
 
 ### Limitação importante — modo offline
 
