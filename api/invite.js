@@ -10,11 +10,11 @@ const SUPABASE_ANON_KEY =
 
 function escapeHtml(value) {
   return String(value == null ? '' : value)
-    .replace(/&/g, '&')
-    .replace(/</g, '<')
-    .replace(/>/g, '>')
-    .replace(/"/g, '"')
-    .replace(/'/g, '&#39;');
+    .replace(/&/g, '&' + 'amp;')
+    .replace(/</g, '&' + 'lt;')
+    .replace(/>/g, '&' + 'gt;')
+    .replace(/"/g, '&' + 'quot;')
+    .replace(/'/g, '&#' + '39;');
 }
 
 function formatDate(isoDate) {
@@ -43,10 +43,10 @@ function buildTitle(data) {
   if (data.invite_title) return data.invite_title;
   if (data.event_type === 'birthday') {
     return data.celebrant_age
-      ? `Aniversário de ${data.couple_one} · ${data.celebrant_age} anos`
-      : `Aniversário de ${data.couple_one}`;
+      ? 'Aniversário de ' + data.couple_one + ' · ' + data.celebrant_age + ' anos'
+      : 'Aniversário de ' + data.couple_one;
   }
-  if (data.couple_one && data.couple_two) return `${data.couple_one} & ${data.couple_two}`;
+  if (data.couple_one && data.couple_two) return data.couple_one + ' & ' + data.couple_two;
   return data.couple_one || 'Convite';
 }
 
@@ -71,147 +71,94 @@ function buildDescription(data, niceDate) {
 }
 
 async function fetchInvite(slug) {
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/get_public_invite`, {
+  const res = await fetch(SUPABASE_URL + '/rest/v1/rpc/get_public_invite', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       apikey: SUPABASE_ANON_KEY,
-      Authorization: `Bearer ${SUPABASE_ANON_KEY}`
+      Authorization: 'Bearer ' + SUPABASE_ANON_KEY
     },
     body: JSON.stringify({ p_slug: slug })
   });
   if (!res.ok) {
-    const text = await res.text().catch(() => '');
-    throw new Error(`Supabase ${res.status}: ${text.slice(0, 200)}`);
+    const text = await res.text().catch(function () { return ''; });
+    throw new Error('Supabase ' + res.status + ': ' + text.slice(0, 200));
   }
   return res.json();
 }
 
 function renderNotFound(origin) {
-  return `<!DOCTYPE html>
-<html lang="pt-AO">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex, nofollow">
-<title>Convite não encontrado | Laço</title>
-<meta property="og:title" content="Convite não encontrado">
-<meta property="og:description" content="Este link não corresponde a nenhum evento activo.">
-<meta property="og:site_name" content="Laço">
-<link rel="stylesheet" href="${escapeHtml(origin)}/laco-ux.css?v=20261204og">
-</head>
-<body style="margin:0;font-family:system-ui,sans-serif;background:#f2f0e9;color:#1f322c;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px">
-  <div style="max-width:380px;background:#fffefa;border:1px solid #e7e1d6;border-radius:16px;padding:36px 28px;text-align:center;box-shadow:0 16px 42px rgba(24,48,39,.07)">
-    <h1 style="font-family:Georgia,serif;font-size:28px;color:#12372f;margin:0 0 10px">Convite não encontrado</h1>
-    <p style="color:#748078;font-size:14px;margin:0">O link que abriu não corresponde a nenhum evento activo.</p>
-  </div>
-</body>
-</html>`;
+  return '<!DOCTYPE html>\n<html lang="pt-AO">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<meta name="robots" content="noindex, nofollow">\n<title>Convite não encontrado | Laço</title>\n<meta property="og:title" content="Convite não encontrado">\n<meta property="og:description" content="Este link não corresponde a nenhum evento activo.">\n<meta property="og:site_name" content="Laço">\n</head>\n<body style="margin:0;font-family:system-ui,sans-serif;background:#f2f0e9;color:#1f322c;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px">\n  <div style="max-width:380px;background:#fffefa;border:1px solid #e7e1d6;border-radius:16px;padding:36px 28px;text-align:center">\n    <h1 style="font-family:Georgia,serif;font-size:28px;color:#12372f;margin:0 0 10px">Convite não encontrado</h1>\n    <p style="color:#748078;font-size:14px;margin:0">O link que abriu não corresponde a nenhum evento activo.</p>\n  </div>\n</body>\n</html>';
 }
 
-function renderInvitePage({ data, slug, origin, canonical, token }) {
-  const title = buildTitle(data);
-  const eyebrow = buildEyebrow(data);
-  const niceDate = formatDate(data.event_date);
-  const description = buildDescription(data, niceDate);
-  const theme = data.theme || {};
-  const primary = theme.primary || '#183b35';
-  const ogImage = `${origin}/og-default.svg`;
-  const clientUrl = token
-    ? `${origin}/convite.html?slug=${encodeURIComponent(slug)}&token=${encodeURIComponent(token)}`
-    : `${origin}/convite.html?slug=${encodeURIComponent(slug)}`;
+function renderInvitePage(opts) {
+  var data = opts.data;
+  var slug = opts.slug;
+  var origin = opts.origin;
+  var canonical = opts.canonical;
+  var token = opts.token;
+  var title = buildTitle(data);
+  var eyebrow = buildEyebrow(data);
+  var niceDate = formatDate(data.event_date);
+  var description = buildDescription(data, niceDate);
+  var theme = data.theme || {};
+  var primary = theme.primary || '#183b35';
+  var ogImage = origin + '/og-default.svg';
+  var clientUrl = token
+    ? origin + '/convite.html?slug=' + encodeURIComponent(slug) + '&token=' + encodeURIComponent(token)
+    : origin + '/convite.html?slug=' + encodeURIComponent(slug);
+  var venueParts = [data.venue_name, data.venue_address, data.city].filter(Boolean);
+  var niceTime = formatTime(data.event_time);
 
-  const venueParts = [data.venue_name, data.venue_address, data.city].filter(Boolean);
-  const niceTime = formatTime(data.event_time);
-
-  return `<!DOCTYPE html>
-<html lang="pt-AO">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="${escapeHtml(primary)}">
-<meta name="robots" content="noindex, nofollow">
-<title>${escapeHtml(title)} | Laço</title>
-
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="Laço">
-<meta property="og:title" content="${escapeHtml(title)}">
-<meta property="og:description" content="${escapeHtml(description)}">
-<meta property="og:url" content="${escapeHtml(canonical)}">
-<meta property="og:locale" content="pt_AO">
-<meta property="og:image" content="${escapeHtml(ogImage)}">
-<meta property="og:image:type" content="image/svg+xml">
-<meta property="og:image:alt" content="${escapeHtml(title)}">
-
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="${escapeHtml(title)}">
-<meta name="twitter:description" content="${escapeHtml(description)}">
-<meta name="twitter:image" content="${escapeHtml(ogImage)}">
-
-<meta name="description" content="${escapeHtml(description)}">
-<link rel="canonical" href="${escapeHtml(canonical)}">
-
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="${escapeHtml(origin)}/laco-ux.css?v=20261204og">
-<style>
-body{margin:0;background:#f2f0e9;font-family:'DM Sans',system-ui,sans-serif;color:#1f322c}
-.wrap{min-height:100dvh;display:flex;flex-direction:column;align-items:center;padding:clamp(28px,6vh,64px) 18px 48px}
-.card{width:min(100%,520px);background:#fffefa;border:1px solid #e4dccb;border-radius:24px;padding:clamp(40px,6vw,60px) clamp(26px,6vw,50px);text-align:center;box-shadow:0 26px 76px rgba(29,58,45,.13);position:relative}
-.card:before{content:"";position:absolute;inset:12px;border:1px solid rgba(185,149,88,.27);border-radius:16px;pointer-events:none}
-.eyebrow{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:#987642;font-weight:700;margin-bottom:18px}
-.title{font-family:'Cormorant Garamond',Georgia,serif;font-size:clamp(34px,8vw,48px);line-height:1.08;color:${escapeHtml(primary)};margin:0 0 8px;font-weight:500}
-.sub{color:#748078;font-size:14px;margin:0 0 28px}
-.line{width:40px;height:1px;background:#b99558;margin:0 auto 28px;opacity:.85}
-.detail{padding:12px 0;border-bottom:1px solid rgba(226,232,227,.7)}
-.detail:last-child{border-bottom:0}
-.detail span{display:block;font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:#748078;font-weight:700}
-.detail strong{display:block;margin-top:4px;font-size:16px;font-weight:500}
-.detail strong.date{font-family:'Cormorant Garamond',Georgia,serif;font-size:22px;color:${escapeHtml(primary)}}
-.msg{font-size:15px;line-height:1.7;color:#4a5c55;font-style:italic;margin:18px 0 0}
-.cta{margin-top:28px}
-.cta a{display:inline-block;padding:14px 22px;border-radius:12px;background:linear-gradient(135deg,#1c5546,#12372f);color:#fff;text-decoration:none;font-weight:700;font-size:14px}
-.foot{margin-top:36px;font-size:11px;color:#87938c}
-</style>
-</head>
-<body>
-<div class="wrap">
-  <article class="card" aria-label="Convite">
-    <div class="eyebrow">${escapeHtml(eyebrow)}</div>
-    <h1 class="title">${escapeHtml(title)}</h1>
-    <p class="sub">${data.event_type === 'engagement' ? 'Celebram o noivado' : data.event_type === 'birthday' ? '' : 'Têm a honra de convidar'}</p>
-    <div class="line" aria-hidden="true"></div>
-    ${niceDate ? `<div class="detail"><span>Data</span><strong class="date">${escapeHtml(niceDate)}</strong></div>` : ''}
-    ${niceTime ? `<div class="detail"><span>Hora</span><strong>${escapeHtml(niceTime)}</strong></div>` : ''}
-    ${venueParts.length ? `<div class="detail"><span>Local</span><strong>${escapeHtml(venueParts.join(' · '))}</strong></div>` : ''}
-    ${data.invite_message && String(data.invite_message).trim() ? `<p class="msg">${escapeHtml(String(data.invite_message).trim())}</p>` : ''}
-    <div class="cta"><a href="${escapeHtml(clientUrl)}">Abrir convite interactivo</a></div>
-  </article>
-  <p class="foot">Feito com Laço</p>
-</div>
-<script>
-  (function () {
-    var ua = navigator.userAgent || '';
-    var isBot = /bot|crawl|spider|slurp|facebookexternalhit|whatsapp|telegram|twitterbot|linkedinbot|embedly|quora|pinterest|discord|preview/i.test(ua);
-    if (!isBot) {
-      window.location.replace(${JSON.stringify(clientUrl)});
-    }
-  })();
-</script>
-</body>
-</html>`;
+  var html = '';
+  html += '<!DOCTYPE html>\n<html lang="pt-AO">\n<head>\n';
+  html += '<meta charset="utf-8">\n';
+  html += '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n';
+  html += '<meta name="theme-color" content="' + escapeHtml(primary) + '">\n';
+  html += '<meta name="robots" content="noindex, nofollow">\n';
+  html += '<title>' + escapeHtml(title) + ' | Laço</title>\n';
+  html += '<meta property="og:type" content="website">\n';
+  html += '<meta property="og:site_name" content="Laço">\n';
+  html += '<meta property="og:title" content="' + escapeHtml(title) + '">\n';
+  html += '<meta property="og:description" content="' + escapeHtml(description) + '">\n';
+  html += '<meta property="og:url" content="' + escapeHtml(canonical) + '">\n';
+  html += '<meta property="og:locale" content="pt_AO">\n';
+  html += '<meta property="og:image" content="' + escapeHtml(ogImage) + '">\n';
+  html += '<meta property="og:image:type" content="image/svg+xml">\n';
+  html += '<meta property="og:image:alt" content="' + escapeHtml(title) + '">\n';
+  html += '<meta name="twitter:card" content="summary_large_image">\n';
+  html += '<meta name="twitter:title" content="' + escapeHtml(title) + '">\n';
+  html += '<meta name="twitter:description" content="' + escapeHtml(description) + '">\n';
+  html += '<meta name="twitter:image" content="' + escapeHtml(ogImage) + '">\n';
+  html += '<meta name="description" content="' + escapeHtml(description) + '">\n';
+  html += '<link rel="canonical" href="' + escapeHtml(canonical) + '">\n';
+  html += '<link rel="stylesheet" href="' + escapeHtml(origin) + '/laco-ux.css?v=20261204og">\n';
+  html += '<style>body{margin:0;background:#f2f0e9;font-family:system-ui,sans-serif;color:#1f322c}.wrap{min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:40px 18px}.card{width:min(100%,520px);background:#fffefa;border:1px solid #e4dccb;border-radius:24px;padding:48px 32px;text-align:center;box-shadow:0 26px 76px rgba(29,58,45,.13)}.eyebrow{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:#987642;font-weight:700;margin-bottom:18px}.title{font-family:Georgia,serif;font-size:clamp(34px,8vw,48px);line-height:1.08;color:' + escapeHtml(primary) + ';margin:0 0 8px}.sub{color:#748078;font-size:14px;margin:0 0 28px}.line{width:40px;height:1px;background:#b99558;margin:0 auto 28px}.detail{padding:12px 0;border-bottom:1px solid rgba(226,232,227,.7)}.detail:last-child{border-bottom:0}.detail span{display:block;font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:#748078;font-weight:700}.detail strong{display:block;margin-top:4px;font-size:16px}.detail strong.date{font-family:Georgia,serif;font-size:22px;color:' + escapeHtml(primary) + '}.msg{font-size:15px;line-height:1.7;color:#4a5c55;font-style:italic;margin:18px 0 0}.cta{margin-top:28px}.cta a{display:inline-block;padding:14px 22px;border-radius:12px;background:#12372f;color:#fff;text-decoration:none;font-weight:700}.foot{margin-top:36px;font-size:11px;color:#87938c}</style>\n';
+  html += '</head>\n<body>\n<div class="wrap">\n<article class="card">\n';
+  html += '<div class="eyebrow">' + escapeHtml(eyebrow) + '</div>\n';
+  html += '<h1 class="title">' + escapeHtml(title) + '</h1>\n';
+  html += '<p class="sub">' + (data.event_type === 'engagement' ? 'Celebram o noivado' : data.event_type === 'birthday' ? '' : 'Têm a honra de convidar') + '</p>\n';
+  html += '<div class="line"></div>\n';
+  if (niceDate) html += '<div class="detail"><span>Data</span><strong class="date">' + escapeHtml(niceDate) + '</strong></div>\n';
+  if (niceTime) html += '<div class="detail"><span>Hora</span><strong>' + escapeHtml(niceTime) + '</strong></div>\n';
+  if (venueParts.length) html += '<div class="detail"><span>Local</span><strong>' + escapeHtml(venueParts.join(' · ')) + '</strong></div>\n';
+  if (data.invite_message && String(data.invite_message).trim()) html += '<p class="msg">' + escapeHtml(String(data.invite_message).trim()) + '</p>\n';
+  html += '<div class="cta"><a href="' + escapeHtml(clientUrl) + '">Abrir convite interactivo</a></div>\n';
+  html += '</article>\n<p class="foot">Feito com Laço</p>\n</div>\n';
+  html += '<script>(function(){var ua=navigator.userAgent||"";var isBot=/bot|crawl|spider|slurp|facebookexternalhit|whatsapp|telegram|twitterbot|linkedinbot|embedly|quora|pinterest|discord|preview/i.test(ua);if(!isBot){window.location.replace(' + JSON.stringify(clientUrl) + ');}})();<\/script>\n';
+  html += '</body>\n</html>';
+  return html;
 }
 
 module.exports = async function handler(req, res) {
   try {
-    const url = new URL(req.url, `https://${req.headers.host || 'localhost'}`);
-    const slug = (url.searchParams.get('slug') || '').trim().toLowerCase();
-    const token = (url.searchParams.get('token') || '').trim() || null;
+    var url = new URL(req.url, 'https://' + (req.headers.host || 'localhost'));
+    var slug = (url.searchParams.get('slug') || '').trim().toLowerCase();
+    var token = (url.searchParams.get('token') || '').trim() || null;
 
-    const proto = (req.headers['x-forwarded-proto'] || 'https').split(',')[0].trim();
-    const host = req.headers['x-forwarded-host'] || req.headers.host || 'localhost';
-    const origin = `${proto}://${host}`;
+    var proto = (req.headers['x-forwarded-proto'] || 'https').split(',')[0].trim();
+    var host = req.headers['x-forwarded-host'] || req.headers.host || 'localhost';
+    var origin = proto + '://' + host;
 
     if (!slug) {
       res.statusCode = 404;
@@ -221,11 +168,11 @@ module.exports = async function handler(req, res) {
       return;
     }
 
-    const canonical = token
-      ? `${origin}/c/${encodeURIComponent(slug)}?token=${encodeURIComponent(token)}`
-      : `${origin}/c/${encodeURIComponent(slug)}`;
+    var canonical = token
+      ? origin + '/c/' + encodeURIComponent(slug) + '?token=' + encodeURIComponent(token)
+      : origin + '/c/' + encodeURIComponent(slug);
 
-    let data;
+    var data;
     try {
       data = await fetchInvite(slug);
     } catch (err) {
@@ -244,7 +191,7 @@ module.exports = async function handler(req, res) {
       return;
     }
 
-    const html = renderInvitePage({ data, slug, origin, canonical, token });
+    var html = renderInvitePage({ data: data, slug: slug, origin: origin, canonical: canonical, token: token });
     res.statusCode = 200;
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=600');
