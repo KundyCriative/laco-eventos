@@ -23,7 +23,7 @@ Não activar uma fila offline multi-dispositivo sem uma estratégia explícita d
 
 ### Correcção proposta nesta fase
 
-A portaria passa a guardar localmente o identificador da operação enquanto a resposta do servidor for incerta. Uma repetição do mesmo check-in reutiliza o identificador e permite ao RPC devolver o resultado anterior em vez de somar novamente as entradas. A chave é separada por evento, convidado e quantidade e é removida após confirmação.
+A portaria passa a guardar na sessão do separador o identificador da operação enquanto a resposta do servidor for incerta. Uma repetição do mesmo check-in reutiliza o identificador e permite ao RPC devolver o resultado anterior em vez de somar novamente as entradas. A chave é separada por evento, convidado e quantidade e é removida após confirmação. O uso de sessionStorage evita que duas portarias abertas em separadores diferentes partilhem a mesma chave. Se o armazenamento não estiver disponível, o check-in é bloqueado por segurança.
 
 ### Homologação pendente
 
