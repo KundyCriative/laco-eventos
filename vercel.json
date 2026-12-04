@@ -1,0 +1,23 @@
+{
+  "rewrites": [
+    {
+      "source": "/c/:slug",
+      "destination": "/convite.html?slug=:slug"
+    },
+    {
+      "source": "/c/:slug/",
+      "destination": "/convite.html?slug=:slug"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/c/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=60, s-maxage=60"
+        }
+      ]
+    }
+  ]
+}

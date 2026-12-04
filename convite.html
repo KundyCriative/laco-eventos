@@ -18,6 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="laco-ux.css?v=20261204b">
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
@@ -268,7 +269,7 @@ body {
   .spinner { animation: none; }
 }
 </style>
-  <link rel="stylesheet" href="laco-ux.css?v=20261204">\n</head>
+</head>
 <body>
 
 <!-- Estado: a carregar -->
@@ -361,26 +362,35 @@ body {
   }
 
   function getSlug() {
-    // Preferência: ?slug=xxx  ou  path /c/xxx  ou  /convite.html/xxx
     const params = new URLSearchParams(window.location.search);
-    if (params.get('slug')) return params.get('slug').trim().toLowerCase();
+    const fromQuery = params.get('slug');
+    if (fromQuery && fromQuery.trim()) return fromQuery.trim().toLowerCase();
 
+    // URL limpa: /c/kiany-julieta  (com ou sem barra final)
     const path = window.location.pathname.replace(/\/+$/, '');
     const parts = path.split('/').filter(Boolean);
-    // /c/kiany-julieta  ou  /convite.html com último segmento
-    const idx = parts.findIndex(p => p === 'c' || p === 'convite.html');
-    if (idx >= 0 && parts[idx + 1]) return parts[idx + 1].toLowerCase();
+
+    const cIdx = parts.indexOf('c');
+    if (cIdx >= 0 && parts[cIdx + 1]) {
+      return decodeURIComponent(parts[cIdx + 1]).toLowerCase();
+    }
+
+    // Fallback legado: /convite.html/slug ou último segmento
+    const htmlIdx = parts.findIndex(function (p) { return p === 'convite.html'; });
+    if (htmlIdx >= 0 && parts[htmlIdx + 1]) {
+      return decodeURIComponent(parts[htmlIdx + 1]).toLowerCase();
+    }
     if (parts.length && parts[parts.length - 1] !== 'convite.html') {
-      return parts[parts.length - 1].toLowerCase();
+      return decodeURIComponent(parts[parts.length - 1]).toLowerCase();
     }
     return null;
   }
 
   function showState(id) {
-    ['stateLoading', 'stateNotFound', 'stateUnavailable', 'page'].forEach(s => {
+    ['stateLoading', 'stateNotFound', 'stateUnavailable', 'page'].forEach(function (s) {
       const el = $(s);
       if (!el) return;
-      el.style.display = (s === id) ? (s === 'page' ? 'flex' : 'flex') : 'none';
+      el.style.display = (s === id) ? 'flex' : 'none';
     });
   }
 
@@ -394,14 +404,13 @@ body {
         month: 'long',
         year: 'numeric'
       });
-    } catch {
+    } catch (e) {
       return isoDate;
     }
   }
 
   function formatTime(t) {
     if (!t) return null;
-    // t pode ser "16:00:00" ou "16:00"
     const parts = String(t).split(':');
     if (parts.length >= 2) return parts[0].padStart(2, '0') + ':' + parts[1].padStart(2, '0');
     return t;
@@ -411,13 +420,13 @@ body {
     if (data.invite_title) return data.invite_title;
     if (data.event_type === 'birthday') {
       return data.celebrant_age
-        ? `Aniversário de ${data.couple_one} · ${data.celebrant_age} anos`
-        : `Aniversário de ${data.couple_one}`;
+        ? 'Aniversário de ' + data.couple_one + ' · ' + data.celebrant_age + ' anos'
+        : 'Aniversário de ' + data.couple_one;
     }
     if (data.event_type === 'engagement') {
-      return `${data.couple_one} & ${data.couple_two}`;
+      return data.couple_one + ' & ' + data.couple_two;
     }
-    return `${data.couple_one} & ${data.couple_two}`;
+    return data.couple_one + ' & ' + data.couple_two;
   }
 
   function buildEyebrow(data) {
@@ -434,13 +443,14 @@ body {
 
     const card = $('inviteCard');
     card.classList.remove('template-classic', 'template-botanical', 'template-modern');
-    card.classList.add('template-' + (['classic', 'botanical', 'modern'].includes(template) ? template : 'classic'));
+    card.classList.add('template-' + (['classic', 'botanical', 'modern'].indexOf(template) >= 0 ? template : 'classic'));
 
     card.style.setProperty('--primary', primary);
     card.style.setProperty('--accent', accent);
 
     document.documentElement.style.setProperty('--primary', primary);
-    document.querySelector('meta[name="theme-color"]').content = primary;
+    var themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) themeMeta.content = primary;
   }
 
   function render(data) {
@@ -454,14 +464,12 @@ body {
     $('eyebrow').textContent = buildEyebrow(data);
     $('title').textContent = title;
 
-    // Monograma
     const mono = (data.theme && data.theme.monogram) ? String(data.theme.monogram).trim() : '';
     if (mono) {
       $('monogram').textContent = mono;
       $('monogram').hidden = false;
     }
 
-    // Subtítulo discreto
     if (data.event_type === 'engagement') {
       $('subtitle').textContent = 'Celebram o noivado';
     } else if (data.event_type === 'birthday') {
@@ -470,34 +478,29 @@ body {
       $('subtitle').textContent = 'Têm a honra de convidar';
     }
 
-    // Data
     const niceDate = formatDate(data.event_date);
     if (niceDate) {
       $('dateValue').textContent = niceDate;
       $('detailDate').hidden = false;
     }
 
-    // Hora
     const niceTime = formatTime(data.event_time);
     if (niceTime) {
       $('timeValue').textContent = niceTime;
       $('detailTime').hidden = false;
     }
 
-    // Local
     const venueParts = [data.venue_name, data.venue_address, data.city].filter(Boolean);
     if (venueParts.length) {
       $('venueValue').textContent = venueParts.join(' · ');
       $('detailVenue').hidden = false;
     }
 
-    // Mensagem
     if (data.invite_message && data.invite_message.trim()) {
       $('message').textContent = data.invite_message.trim();
       $('message').hidden = false;
     }
 
-    // Open Graph description
     const descParts = [];
     if (niceDate) descParts.push(niceDate);
     if (data.city) descParts.push(data.city);
@@ -505,7 +508,6 @@ body {
 
     showState('page');
   }
-
 
   let rsvpClient = null;
   let rsvpToken = null;
@@ -532,7 +534,9 @@ body {
     $('rsvpFeedback').textContent = data.rsvp_status === 'pending'
       ? 'Ainda não recebemos a sua resposta.'
       : 'Resposta actual: ' + (data.rsvp_status === 'accepted' ? 'presença confirmada.' : 'não poderá comparecer. Pode actualizar abaixo.');
-    $('rsvpStatus').addEventListener('change', () => { $('rsvpPeopleField').hidden = $('rsvpStatus').value === 'declined'; });
+    $('rsvpStatus').addEventListener('change', function () {
+      $('rsvpPeopleField').hidden = $('rsvpStatus').value === 'declined';
+    });
     $('rsvpSubmit').addEventListener('click', submitRsvp);
     $('rsvpBox').hidden = false;
   }
@@ -547,10 +551,19 @@ body {
     try {
       const status = $('rsvpStatus').value;
       const people = status === 'accepted' ? Number($('rsvpPeople').value) : null;
-      const { data, error } = await rsvpClient.rpc('submit_public_rsvp', { p_token: rsvpToken, p_status: status, p_people: people });
+      const { data, error } = await rsvpClient.rpc('submit_public_rsvp', {
+        p_token: rsvpToken,
+        p_status: status,
+        p_people: people
+      });
       if (error) throw error;
       if (!data || !data.ok) {
-        const messages = { invalid_people:'O número de pessoas ultrapassa o limite deste convite.', unavailable:'Este evento não está disponível para confirmações neste momento.', not_found:'Este convite não foi encontrado.', invalid_response:'Seleccione uma resposta válida.' };
+        const messages = {
+          invalid_people: 'O número de pessoas ultrapassa o limite deste convite.',
+          unavailable: 'Este evento não está disponível para confirmações neste momento.',
+          not_found: 'Este convite não foi encontrado.',
+          invalid_response: 'Seleccione uma resposta válida.'
+        };
         throw new Error(messages[data && data.reason] || 'Não foi possível guardar a resposta.');
       }
       feedback.textContent = status === 'accepted'
