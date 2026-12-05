@@ -1,5 +1,5 @@
 /* Shell estático versionado. Não armazenar respostas de API ou dados pessoais em cache. */
-const CACHE_NAME = 'laco-wedding-shell-v4';
+const CACHE_NAME = 'laco-events-shell-v5';
 const APP_SHELL = [
   './',
   './index.html',
