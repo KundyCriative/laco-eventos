@@ -1,7 +1,7 @@
 {
-  "name": "Laço | Gestão de Casamentos",
+  "name": "Laço | Gestão de Eventos",
   "short_name": "Laço",
-  "description": "Plataforma de convites, convidados e portaria para casamentos",
+  "description": "Plataforma de convites, convidados e portaria para casamentos, noivados e aniversários",
   "start_url": "/portaria.html",
   "scope": "/",
   "display": "standalone",
