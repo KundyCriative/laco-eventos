@@ -529,7 +529,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
     }
   };
 
-  function inspectGuest(tokenQuery) {
+  window.inspectGuest = function(tokenQuery) {
     lastScanned = tokenQuery;
     const box = document.getElementById('scanResultBox');
     box.style.display = 'block';
