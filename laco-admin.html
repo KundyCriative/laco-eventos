@@ -184,7 +184,7 @@ $("createForm").addEventListener("submit",async e=>{e.preventDefault();message("
  $("createForm").reset();$("price").value="0";await loadEvents();
  }catch(err){message("createError",err.message||"Não foi possível criar o evento.")}finally{$("createButton").disabled=false}});
 async function deleteEvent(event){
- const typed=prompt("Esta acção elimina definitivamente o evento e os dados associados (convidados, RSVP/subscrição e histórico de entradas). A conta do cliente será mantida.\\n\\nPara confirmar, escreve exactamente o endereço do convite: " + event.slug);
+ const typed=prompt("Esta acção elimina definitivamente o evento e os dados associados (convidados, RSVP/subscrição e histórico de entradas). A conta do cliente será mantida.\n\nPara confirmar, escreve exactamente o endereço do convite: " + event.slug);
  if(typed===null)return;
  if(typed.trim()!==event.slug){alert("Confirmação incorrecta. O evento não foi eliminado.");return}
  const btn=[...$("eventsBody").querySelectorAll("button.danger")].find(el=>el.getAttribute("aria-label")==="Eliminar evento "+event.slug);
