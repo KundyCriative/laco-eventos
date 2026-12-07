@@ -390,7 +390,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
       ? memberships.find(x => x.event_id === requestedEventId)
       : (memberships.find(x => x.role === 'gate') || memberships.find(x => x.role === 'owner' || x.role === 'admin') || memberships[0]);
     if (requestedEventId && !selected) throw new Error('Esta conta não tem permissão de portaria para o evento solicitado.');
-    activeEvent = selected.events; activeEventId = selected.event_id; legacyMode = false;
+    activeEvent = selected.events; activeEventId = selected.event_id;
     renderPortariaEventSwitcher(memberships, selected.event_id);
     guestCacheKey = `PORTARIA_CACHE_GUESTS:${activeEventId}`;
     if (activeEvent.status !== 'active') throw new Error('Este evento está inactivo. Contacte a administração Laço.');
