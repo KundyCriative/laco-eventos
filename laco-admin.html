@@ -202,7 +202,7 @@ $("existingEventType").addEventListener("change",()=>{
  $("existingSecondLabel").textContent=$("existingEventType").value==="engagement"?"Nome da segunda pessoa *":"Nome do segundo noivo *";
 });
 $("eventType").addEventListener("change",()=>{const birthday=$("eventType").value==="birthday";$("secondNameField").classList.toggle("hidden",birthday);$("coupleTwo").required=!birthday;$("ageField").classList.toggle("hidden",!birthday);$("firstNameLabel").textContent=birthday?"Nome do aniversariante *": "Nome da primeira pessoa *";$("secondNameLabel").textContent=$("eventType").value==="engagement"?"Nome da segunda pessoa *":"Nome do segundo noivo *";});
-$("eventType").addEventListener("change",()=>{const birthday=$("eventType").value==="birthday";$("secondNameField").classList.toggle("hidden",birthday);$("coupleTwo").required=!birthday;$("ageField").classList.toggle("hidden",!birthday);$("firstNameLabel").textContent=birthday?"Nome do aniversariante *":"Nome da primeira pessoa *";$("secondNameLabel").textContent=$("eventType").value==="engagement"?"Nome da segunda pessoa *":"Nome do segundo noivo *";});
+
 window.signOut=async()=>{await sb.auth.signOut();setAuthed(false)};
 sb.auth.onAuthStateChange((_event,session)=>{if(session)authorize(session);else setAuthed(false)});
 sb.auth.getSession().then(({data})=>authorize(data.session));
