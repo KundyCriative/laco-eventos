@@ -297,7 +297,6 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
   let activeEventId = null;
   let activeEvent = null;
   let eventMemberships = [];
-  let legacyMode = true;
   let guestCacheKey = 'PORTARIA_CACHE_GUESTS';
   let html5Scanner = null;
   let camActive = false;
@@ -379,21 +378,19 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
       .select('event_id,role,events(id,slug,event_type,invite_title,couple_one,couple_two,status)')
       .eq('user_id', user.id);
     if (error) {
-      if (role === 'admin' || role === 'gate') { legacyMode = true; activeEventId = null; return; }
-      throw new Error('Não foi possível carregar o evento associado a esta conta.');
+      throw new Error('Não foi possível carregar o evento associado a esta conta. Verifique a ligação e tente novamente.');
     }
     const memberships = (data || []).filter(x => x.events && ['owner','admin','gate'].includes(x.role));
     eventMemberships = memberships;
     if (!memberships.length) {
-      if (role === 'admin' || role === 'gate') { legacyMode = true; activeEventId = null; return; }
-      throw new Error('Esta conta não tem acesso de portaria associado a um evento.');
+      throw new Error('Esta conta não tem acesso de portaria associado a um evento. Peça à administração para confirmar a associação.');
     }
     const requestedEventId = new URLSearchParams(window.location.search).get('event');
     const selected = requestedEventId
       ? memberships.find(x => x.event_id === requestedEventId)
       : (memberships.find(x => x.role === 'gate') || memberships.find(x => x.role === 'owner' || x.role === 'admin') || memberships[0]);
     if (requestedEventId && !selected) throw new Error('Esta conta não tem permissão de portaria para o evento solicitado.');
-    activeEvent = selected.events; activeEventId = selected.event_id; legacyMode = false;
+    activeEvent = selected.events; activeEventId = selected.event_id;
     renderPortariaEventSwitcher(memberships, selected.event_id);
     guestCacheKey = `PORTARIA_CACHE_GUESTS:${activeEventId}`;
     if (activeEvent.status !== 'active') throw new Error('Este evento está inactivo. Contacte a administração Laço.');
@@ -421,7 +418,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
     if (sb && navigator.onLine) {
       try {
         let query = sb.from('guests').select('*').order('created_at', { ascending: false });
-        if (!legacyMode && activeEventId) query = query.eq('event_id', activeEventId);
+        query = query.eq('event_id', activeEventId);
         const { data, error } = await query;
         if (!error && Array.isArray(data)) {
           guests = data;
@@ -652,10 +649,10 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
     }
 
     try {
-      const rpcName = legacyMode ? 'process_checkin' : 'process_event_checkin';
+      const rpcName = 'process_event_checkin';
       // Reutiliza o mesmo identificador quando a resposta da rede é incerta.
       // Assim, repetir a operação não duplica a entrada já gravada no servidor.
-      const pendingKey = `LACO_CHECKIN_PENDING:${activeEventId || 'legacy'}:${g.id}:${Number(count)}`;
+      const pendingKey = `LACO_CHECKIN_PENDING:${activeEventId}:${g.id}:${Number(count)}`;
       let checkinUuid = null;
       try {
         // sessionStorage is isolated per tab, avoiding collisions between two
@@ -673,8 +670,7 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
         lastScanned = null;
         return;
       }
-      const rpcArgs = { p_token:token, p_count:Number(count), p_checkin_uuid:checkinUuid, p_gate:'Portaria Principal' };
-      if (!legacyMode && activeEventId) rpcArgs.p_event_id = activeEventId;
+      const rpcArgs = { p_event_id:activeEventId, p_token:token, p_count:Number(count), p_checkin_uuid:checkinUuid, p_gate:'Portaria Principal' };
       const { data: res, error } = await sb.rpc(rpcName, rpcArgs);
       if (error || !res || !res.success) {
         if (res && res.reason === 'exhausted') {
