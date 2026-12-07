@@ -47,7 +47,7 @@ try {
 }
 
 const checks = [
-  ['portaria.html', ['window.toggleCamera', 'window.inspectGuest', 'window.searchGuests', 'window.confirmCheckin']],
+  ['portaria.html', ['window.toggleCamera', 'window.inspectGuest', 'window.searchGuests', 'window.confirmCheckin', "const rpcName = 'process_event_checkin'", "query = query.eq('event_id', activeEventId)"]],
   ['laco-admin.html', ['id="createForm"', 'id="existingEventForm"', 'sb.auth.onAuthStateChange']],
   ['convite.html', ["rpc('get_public_invite'", "rpc('submit_public_rsvp'"]],
   ['index.html', ['class="app"', 'supabase']]
@@ -72,6 +72,13 @@ if (!fs.existsSync(serviceWorkerPath)) {
   if (/\/rest\/v1\/|\/auth\/v1\//.test(serviceWorker)) {
     console.log('✓ service worker não implementa cache dedicado para endpoints Supabase');
   }
+}
+
+const portaria = fs.readFileSync(path.join(root, 'portaria.html'), 'utf8');
+if (/\bprocess_checkin\b|\blegacyMode\b/.test(portaria)) {
+  fail('portaria.html — caminho de check-in legado não permitido; exigir associação ao evento');
+} else {
+  console.log('✓ Portaria exige contexto de evento e RPC actual');
 }
 
 const admin = fs.readFileSync(path.join(root, 'laco-admin.html'), 'utf8');
