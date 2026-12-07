@@ -48,9 +48,9 @@ try {
 
 const checks = [
   ['portaria.html', ['window.toggleCamera', 'window.inspectGuest', 'window.searchGuests', 'window.confirmCheckin']],
-  ['laco-admin.html', ['id="createForm"', 'id="existingEventForm"', 'bootAdminAuth']],
+  ['laco-admin.html', ['id="createForm"', 'id="existingEventForm"', 'sb.auth.onAuthStateChange']],
   ['convite.html', ["rpc('get_public_invite'", "rpc('submit_public_rsvp'"]],
-  ['index.html', ['id="app"', 'supabase']]
+  ['index.html', ['class="app"', 'supabase']]
 ];
 
 for (const [page, markers] of checks) {
