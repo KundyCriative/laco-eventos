@@ -448,13 +448,14 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
     const placeholder = document.getElementById('camPlaceholder');
 
     if (/FBAN|FBAV|WhatsApp/i.test(navigator.userAgent)) {
-      alert("ATENÇÃO: O WhatsApp bloqueia a câmara por segurança.\n\nToque nos 3 pontinhos e escolha 'Abrir no Chrome' ou 'Abrir no Safari'.");
+      alert("O navegador interno do WhatsApp pode bloquear a câmara. Abra esta página no Chrome ou Safari.");
       return;
     }
 
     if (camActive) {
       if (html5Scanner) {
-        try { await html5Scanner.stop(); html5Scanner.clear(); } catch(e){}
+        try { await html5Scanner.stop(); } catch(e) { console.warn('Não foi possível parar a câmara:', e); }
+        try { html5Scanner.clear(); } catch(e) {}
         html5Scanner = null;
       }
       camActive = false;
@@ -465,17 +466,46 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
       return;
     }
 
-    badge.textContent = 'A ligar câmara...';
+    // A câmara só pode ser acedida em HTTPS (ou localhost) e num navegador
+    // que implemente a API MediaDevices.
+    if (!window.isSecureContext) {
+      alert('A câmara exige uma ligação segura. Abra a Portaria pelo endereço https://laco-eventos.vercel.app/portaria.html.');
+      badge.textContent = 'Ligação não segura';
+      return;
+    }
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+      alert('Este navegador não disponibiliza acesso à câmara. Actualize o Chrome/Safari ou abra a página fora do navegador interno de outra aplicação.');
+      badge.textContent = 'Navegador incompatível';
+      return;
+    }
+    if (typeof window.Html5Qrcode !== 'function') {
+      alert('O leitor QR não foi carregado. Verifique a ligação à Internet, actualize a página e tente novamente.');
+      badge.textContent = 'Leitor indisponível';
+      return;
+    }
+
+    btn.disabled = true;
+    badge.textContent = 'A verificar câmaras...';
     placeholder.style.display = 'none';
 
-    html5Scanner = new Html5Qrcode("reader");
-
-    const cameraConfig = { facingMode: "environment" };
-    const scanConfig = { fps: 12, qrbox: { width: 230, height: 230 } };
-
     try {
+      // Pedir a lista ao browser permite escolher a câmara traseira pelo nome,
+      // em vez de depender apenas de facingMode, que varia entre dispositivos.
+      const cameras = await Html5Qrcode.getCameras();
+      if (!Array.isArray(cameras) || cameras.length === 0) {
+        throw new Error('Nenhuma câmara foi encontrada neste dispositivo.');
+      }
+
+      const rearCamera = cameras.find(camera =>
+        /back|rear|environment|traseir|posterior|tras/i.test(camera.label || '')
+      );
+      const selectedCamera = rearCamera || cameras[0];
+
+      html5Scanner = new Html5Qrcode('reader');
+      const scanConfig = { fps: 10, qrbox: { width: 230, height: 230 } };
+
       await html5Scanner.start(
-        cameraConfig,
+        selectedCamera.id,
         scanConfig,
         (decodedText) => {
           const clean = decodedText.trim();
@@ -488,19 +518,31 @@ body:not(.auth-ready) .app, body:not(.auth-ready) > header, body:not(.auth-ready
       camActive = true;
       btn.textContent = '■ Parar Câmara';
       btn.className = 'btn btn-danger';
-      badge.textContent = 'Ativa';
+      badge.textContent = rearCamera ? 'Câmara traseira activa' : 'Câmara activa';
+      showToast('Câmara pronta para ler convites.');
     } catch(err) {
-      console.error("Falha ao abrir câmara:", err);
+      console.error('Falha ao abrir câmara:', err);
       camActive = false;
+      if (html5Scanner) {
+        try { html5Scanner.clear(); } catch(clearError) {}
+        html5Scanner = null;
+      }
       placeholder.style.display = 'block';
       btn.textContent = '▶ Ligar Câmara';
-      badge.textContent = 'Erro';
+      badge.textContent = 'Erro ao abrir';
 
-      if (err.name === 'NotAllowedError' || String(err).includes('Permission')) {
-        alert("PERMISSÃO RECUSADA:\nToque no ícone do cadeado junto ao link do site e autorize a Câmara.");
+      const detail = String(err && (err.message || err.name) || err || 'Erro desconhecido');
+      if (/NotAllowedError|Permission|denied|not allowed|permission/i.test(detail)) {
+        alert('ACESSO À CÂMARA BLOQUEADO.\n\nNo Chrome: toque no cadeado ao lado do endereço → Permissões do site → Câmara → Permitir. Depois actualize a página.\n\nSe já estiver permitido, feche outras aplicações que possam estar a usar a câmara.');
+      } else if (/NotFoundError|DevicesNotFoundError|no camera|nenhuma câmara/i.test(detail)) {
+        alert('NÃO FOI ENCONTRADA UMA CÂMARA. Confirme se o dispositivo tem uma câmara funcional e se ela não está desactivada.');
+      } else if (/NotReadableError|TrackStartError|Could not start video source|in use/i.test(detail)) {
+        alert('A CÂMARA ESTÁ OCUPADA OU INDISPONÍVEL. Feche outras aplicações que a estejam a utilizar e tente novamente.');
       } else {
-        alert("Não foi possível aceder à câmara diretamente.\n\nPode usar o botão '📁 Ler Código de Foto' ou a Pesquisa de Emergência abaixo.");
+        alert('NÃO FOI POSSÍVEL INICIAR A CÂMARA.\n\nDetalhe técnico: ' + detail.slice(0, 220) + '\n\nConfirme a permissão da câmara e tente novamente.');
       }
+    } finally {
+      btn.disabled = false;
     }
   };
 
