@@ -1,5 +1,5 @@
-/* Shell estático versionado. Não armazenar respostas de API ou dados pessoais em cache. */
-const CACHE_NAME = 'laco-events-shell-v5';
+/* Shell estático versionado. Nunca guardar respostas de API ou dados pessoais. */
+const CACHE_NAME = 'laco-events-shell-v6';
 const APP_SHELL = [
   './',
   './index.html',
@@ -10,6 +10,9 @@ const APP_SHELL = [
   './manifest.json',
   './icon.svg'
 ];
+const SHELL_PATHS = new Set(
+  APP_SHELL.map((asset) => new URL(asset, self.location.href).pathname)
+);
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
@@ -22,7 +25,10 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key)));
+    await Promise.all(
+      keys.filter((key) => key.startsWith('laco-events-shell-') && key !== CACHE_NAME)
+        .map((key) => caches.delete(key))
+    );
     await self.clients.claim();
   })());
 });
@@ -30,24 +36,30 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
+
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.includes('/rest/v1/') || url.pathname.includes('/auth/v1/')) return;
+
+  // Apenas páginas e ficheiros estáticos conhecidos entram no cache.
+  // APIs, autenticação, ficheiros dinâmicos e outros caminhos ficam fora.
+  if (!SHELL_PATHS.has(url.pathname)) return;
 
   event.respondWith((async () => {
-    const cache = await caches.open(CACHE_NAME);
-    const cached = await cache.match(request);
     try {
       const response = await fetch(request);
-      if (response && response.ok && response.type === 'basic') await cache.put(request, response.clone());
+      if (response && response.ok && response.type === 'basic') {
+        const cache = await caches.open(CACHE_NAME);
+        const cacheKey = new URL(url.pathname, self.location.origin).href;
+        await cache.put(cacheKey, response.clone());
+      }
       return response;
     } catch (error) {
+      const cache = await caches.open(CACHE_NAME);
+      const cacheKey = new URL(url.pathname, self.location.origin).href;
+      const cached = await cache.match(cacheKey);
       if (cached) return cached;
-      if (request.mode === 'navigate') {
-        const fallback = await cache.match('./portaria.html');
-        if (fallback) return fallback;
-      }
-      return new Response('Conteúdo indisponível offline.', {
+
+      return new Response('Conteúdo indisponível offline. Ligue-se à internet e tente novamente.', {
         status: 503,
         headers: { 'Content-Type': 'text/plain; charset=utf-8' }
       });
