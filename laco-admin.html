@@ -204,8 +204,18 @@ $("existingEventType").addEventListener("change",()=>{
 $("eventType").addEventListener("change",()=>{const birthday=$("eventType").value==="birthday";$("secondNameField").classList.toggle("hidden",birthday);$("coupleTwo").required=!birthday;$("ageField").classList.toggle("hidden",!birthday);$("firstNameLabel").textContent=birthday?"Nome do aniversariante *": "Nome da primeira pessoa *";$("secondNameLabel").textContent=$("eventType").value==="engagement"?"Nome da segunda pessoa *":"Nome do segundo noivo *";});
 
 window.signOut=async()=>{await sb.auth.signOut();setAuthed(false)};
-sb.auth.onAuthStateChange((_event,session)=>{if(session)authorize(session);else setAuthed(false)});
-sb.auth.getSession().then(({data})=>authorize(data.session));
+// Não executar chamadas assíncronas do Supabase dentro do callback de Auth:
+ // o cliente pode manter um lock durante a notificação.
+sb.auth.onAuthStateChange((event,session)=>{
+ if(!['INITIAL_SESSION','SIGNED_IN','SIGNED_OUT'].includes(event))return;
+ queueMicrotask(()=>{
+  void authorize(session).catch(error=>{
+   console.error('Falha ao validar sessão administrativa:',error);
+   message('loginError','Não foi possível validar a sessão. Tente novamente.');
+   setAuthed(false);
+  });
+ });
+});
 })();
 </script>
 </body></html>
