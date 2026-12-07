@@ -1,0 +1,77 @@
+#!/usr/bin/env node
+'use strict';
+
+const fs = require('node:fs');
+const vm = require('node:vm');
+const path = require('node:path');
+
+const root = process.cwd();
+const pages = ['index.html', 'portaria.html', 'laco-admin.html', 'convite.html'];
+const failures = [];
+let checkedScripts = 0;
+
+function fail(message) {
+  failures.push(message);
+  console.error('✗ ' + message);
+}
+
+for (const page of pages) {
+  const file = path.join(root, page);
+  if (!fs.existsSync(file)) {
+    fail('Ficheiro obrigatório em falta: ' + page);
+    continue;
+  }
+
+  const html = fs.readFileSync(file, 'utf8');
+  const scriptTags = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
+
+  scriptTags.forEach((match, index) => {
+    if (/\bsrc\s*=/.test(match[1])) return;
+    const source = match[2].trim();
+    if (!source) return;
+    checkedScripts += 1;
+    try {
+      new vm.Script(source, { filename: page + '#inline-script-' + (index + 1) });
+    } catch (error) {
+      fail(page + ' — erro de sintaxe no script inline ' + (index + 1) + ': ' + error.message);
+    }
+  });
+}
+
+const manifestPath = path.join(root, 'manifest.json');
+try {
+  JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  console.log('✓ manifest.json é JSON válido');
+} catch (error) {
+  fail('manifest.json inválido: ' + error.message);
+}
+
+const checks = [
+  ['portaria.html', ['window.toggleCamera', 'window.inspectGuest', 'window.searchGuests', 'window.confirmCheckin']],
+  ['laco-admin.html', ['id="createForm"', 'id="existingEventForm"', 'sb.auth.onAuthStateChange']],
+  ['convite.html', ["rpc('get_public_invite'", "rpc('submit_public_rsvp'"]],
+  ['index.html', ['class="app"', 'supabase']]
+];
+
+for (const [page, markers] of checks) {
+  if (!fs.existsSync(page)) continue;
+  const content = fs.readFileSync(page, 'utf8');
+  for (const marker of markers) {
+    if (!content.includes(marker)) fail(page + ' — marcador essencial ausente: ' + marker);
+  }
+}
+
+const admin = fs.readFileSync(path.join(root, 'laco-admin.html'), 'utf8');
+const eventTypeHandlers = [...admin.matchAll(/\$\(["']eventType["']\)\.addEventListener\(["']change["']/g)].length;
+if (eventTypeHandlers !== 1) {
+  fail('laco-admin.html — esperado 1 listener change para eventType; encontrado ' + eventTypeHandlers);
+} else {
+  console.log('✓ listener do tipo de evento não está duplicado');
+}
+
+console.log('Scripts inline analisados: ' + checkedScripts);
+if (failures.length) {
+  console.error('\nVerificação falhou com ' + failures.length + ' problema(s).');
+  process.exit(1);
+}
+console.log('Verificação estrutural concluída sem erros.');
