@@ -82,6 +82,20 @@ if (/\bprocess_checkin\b|\blegacyMode\b/.test(portaria)) {
 }
 
 const admin = fs.readFileSync(path.join(root, 'laco-admin.html'), 'utf8');
+const provisionFunction = fs.readFileSync(path.join(root, 'supabase/functions/laco-client-provision/index.ts'), 'utf8');
+if (admin.includes('platform_set_event_type')) {
+  fail('laco-admin.html — criação de evento ainda depende de uma segunda chamada');
+} else {
+  console.log('✓ Criação de evento sem segunda chamada de actualização');
+}
+if (!admin.includes('action:"delete-event"') || !admin.includes('function deleteEvent(event)') ||
+    !provisionFunction.includes('body.action === "delete-event"') ||
+    !provisionFunction.includes('confirm_slug')) {
+  fail('Eliminação de evento — falta confirmação no painel ou validação no servidor');
+} else {
+  console.log('✓ Eliminação de evento protegida por confirmação no servidor');
+}
+
 const eventTypeHandlers = [...admin.matchAll(/\$\(["']eventType["']\)\.addEventListener\(["']change["']/g)].length;
 if (eventTypeHandlers !== 1) {
   fail('laco-admin.html — esperado 1 listener change para eventType; encontrado ' + eventTypeHandlers);

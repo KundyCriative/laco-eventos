@@ -16,6 +16,7 @@ button{border:0;border-radius:7px;padding:11px 15px;background:var(--green);colo
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}.error{color:var(--red);min-height:20px}.notice{padding:10px 12px;border-radius:8px;background:#edf5ef;color:#286345;margin:12px 0}
 .table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:720px}th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:11px;color:var(--muted);text-transform:uppercase}
 .pill{display:inline-block;border-radius:99px;padding:3px 8px;background:#eee9dc;font-size:11px;font-weight:700}.pill.active,.pill.trial{background:#e6f3e8;color:#286345}.pill.suspended,.pill.expired,.pill.cancelled{background:#fae9e7;color:#9a3832}
+button.danger{background:#9a3832;color:#fff}button.danger:hover{background:#7f2e29}
 .hidden{display:none!important}.muted{font-size:12px;color:var(--muted)}
 @media(max-width:640px){header{padding:16px;align-items:flex-start}.brand{font-size:24px}.grid{grid-template-columns:1fr}main{padding:18px 12px 50px}.card{padding:16px}h1{font-size:28px}}
 
@@ -101,7 +102,7 @@ td { line-height: 1.45; }
 </div>
 <div class="actions"><button id="existingCreateButton">Criar evento para este cliente</button></div><div id="existingCreateError" class="error" role="alert"></div>
 </form></section>
-<section class="card"><h2>Eventos registados</h2><p>Os dados apresentados vêm da base de dados. A activação depende do estado da subscrição.</p><div id="eventsMessage" class="muted">A carregar...</div><div class="table-wrap"><table><thead><tr><th>Evento</th><th>Plano</th><th>Preço</th><th>Estado</th><th>Validade</th><th>Acesso ao evento</th><th>Gestão comercial</th></tr></thead><tbody id="eventsBody"></tbody></table></div></section>
+<section class="card"><h2>Eventos registados</h2><p>Os dados apresentados vêm da base de dados. A activação depende do estado da subscrição.</p><div id="eventsMessage" class="muted">A carregar...</div><div class="table-wrap"><table><thead><tr><th>Evento</th><th>Plano</th><th>Preço</th><th>Estado</th><th>Validade</th><th>Acesso ao evento</th><th>Gestão comercial</th><th>Acções</th></tr></thead><tbody id="eventsBody"></tbody></table></div></section>
 </div>
 </main>
 <script>
@@ -160,7 +161,10 @@ async function loadEvents(){
   const statusInput=document.createElement("select");["pending","trial","active","past_due","suspended","cancelled","expired"].forEach(v=>{const o=document.createElement("option");o.value=v;o.textContent=v;o.selected=v===(sub?.status||"pending");statusInput.append(o)});
   const btn=document.createElement("button");btn.textContent="Guardar plano";btn.className="secondary";btn.style.marginTop="6px";btn.onclick=()=>updateSubscription(event,sub,{plan:planInput.value,price:Number(priceInput.value||0),expires:expiryInput.value,payment:paymentInput.value,status:statusInput.value});
   action.append(planInput,document.createElement("br"),priceInput,document.createElement("br"),expiryInput,document.createElement("br"),paymentInput,document.createElement("br"),statusInput,document.createElement("br"),btn);
-  tr.append(name,plan,price,state,expiry,access,action);$("eventsBody").append(tr);
+  const controls=document.createElement("td");
+  const deleteButton=document.createElement("button");deleteButton.type="button";deleteButton.textContent="Eliminar evento";deleteButton.className="danger";deleteButton.setAttribute("aria-label","Eliminar evento "+event.slug);deleteButton.onclick=()=>deleteEvent(event);
+  controls.append(deleteButton);
+  tr.append(name,plan,price,state,expiry,access,action,controls);$("eventsBody").append(tr);
  }
 }
 async function updateSubscription(event,sub,values){
@@ -170,19 +174,32 @@ async function updateSubscription(event,sub,values){
  if(error){alert("Não foi possível actualizar: "+error.message);return}
  await loadEvents();
 }
-$("loginForm").addEventListener("submit",async e=>{e.preventDefault();message("loginError","");$("loginButton").disabled=true;try{const {data,error}=await sb.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)throw error;await authorize(data.session)}catch(err){message("loginError",err.message||"Falha no acesso.")}finally{$("loginButton").disabled=false}});
+$("loginForm").addEventListener("submit",async e=>{e.preventDefault();message("loginError","");$("loginButton").disabled=true;try{const {error}=await sb.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)throw error}catch(err){message("loginError",err.message||"Falha no acesso.")}finally{$("loginButton").disabled=false}});
 $("createForm").addEventListener("submit",async e=>{e.preventDefault();message("createError","");$("createButton").disabled=true;try{
  const expires=$("expires").value?new Date($("expires").value+"T23:59:59").toISOString():null;
  const {data,error}=await sb.functions.invoke("laco-client-provision",{body:{action:"create-couple",email:$("clientEmail").value.trim(),password:$("clientPassword").value,event_type:$("eventType").value,celebrant_age:$("celebrantAge").value?Number($("celebrantAge").value):null,couple_one:$("coupleOne").value.trim(),couple_two:($("eventType").value==="birthday"?"Aniversariante":$("coupleTwo").value.trim()),slug:$("slug").value.trim().toLowerCase(),plan_code:$("plan").value,price_amount:Number($("price").value||0),currency:$("currency").value,expires_at:expires}});
  if(error)throw error;
  if(data?.error)throw new Error(data.error);
- const type=$("eventType").value;const first=$("coupleOne").value.trim();const second=type==="birthday"?"":$("coupleTwo").value.trim();
- const title=type==="birthday"?`Aniversário de ${first}`:type==="engagement"?`${first} & ${second} — Noivado`:`${first} & ${second}`;
- const {error:detailsError}=await sb.rpc("platform_set_event_type",{p_event_id:data.event_id,p_event_type:type,p_celebrant_age:type==="birthday"&&$("celebrantAge").value?Number($("celebrantAge").value):null,p_couple_one:first,p_couple_two:second});
- if(detailsError)throw new Error("A conta foi criada, mas não foi possível aplicar o tipo de evento. Contacta o suporte antes de entregar o acesso: "+detailsError.message);
- alert("Conta e evento criados. O acesso fica pendente até confirmares o pagamento. ID do evento: "+data.event_id);
+ alert("Conta e evento criados. O tipo e os nomes foram guardados na mesma operação. O acesso fica pendente até confirmares o pagamento. ID do evento: "+data.event_id);
  $("createForm").reset();$("price").value="0";await loadEvents();
  }catch(err){message("createError",err.message||"Não foi possível criar o evento.")}finally{$("createButton").disabled=false}});
+async function deleteEvent(event){
+ const typed=prompt("Esta acção elimina definitivamente o evento e os dados associados (convidados, RSVP/subscrição e histórico de entradas). A conta do cliente será mantida.\n\nPara confirmar, escreve exactamente o endereço do convite: " + event.slug);
+ if(typed===null)return;
+ if(typed.trim()!==event.slug){alert("Confirmação incorrecta. O evento não foi eliminado.");return}
+ const btn=[...$("eventsBody").querySelectorAll("button.danger")].find(el=>el.getAttribute("aria-label")==="Eliminar evento "+event.slug);
+ if(btn){btn.disabled=true;btn.textContent="A eliminar..."}
+ try{
+  const {data,error}=await sb.functions.invoke("laco-client-provision",{body:{action:"delete-event",event_id:event.id,confirm_slug:typed.trim()}});
+  if(error)throw error;
+  if(data?.error)throw new Error(data.error);
+  alert("Evento eliminado. A conta do cliente foi mantida.");
+  await loadEvents();
+ }catch(err){
+  alert("Não foi possível eliminar o evento: "+(err.message||err));
+  if(btn){btn.disabled=false;btn.textContent="Eliminar evento"}
+ }
+}
 $("existingEventForm").addEventListener("submit",async e=>{
  e.preventDefault();message("existingCreateError","");$("existingCreateButton").disabled=true;
  try{

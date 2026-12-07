@@ -44,6 +44,26 @@ Deno.serve(async (request: Request) => {
 
   let body: Record<string, unknown>;
   try { body = await request.json(); } catch { return reply(request, 400, { error: "Pedido inválido." }); }
+  if (body.action === "delete-event") {
+    const eventId = String(body.event_id ?? "").trim();
+    const confirmation = String(body.confirm_slug ?? "").trim();
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(eventId) || !confirmation) {
+      return reply(request, 400, { error: "Evento e confirmação são obrigatórios." });
+    }
+    const { data: event, error: lookupError } = await serviceClient
+      .from("events").select("id,slug").eq("id", eventId).maybeSingle();
+    if (lookupError) return reply(request, 500, { error: "Não foi possível validar o evento." });
+    if (!event) return reply(request, 404, { error: "Evento não encontrado." });
+    if (event.slug !== confirmation) {
+      return reply(request, 400, { error: "O endereço de confirmação não corresponde ao evento." });
+    }
+    const { data: deleted, error: deleteError } = await serviceClient
+      .from("events").delete().eq("id", eventId).select("id").maybeSingle();
+    if (deleteError) return reply(request, 500, { error: "Não foi possível eliminar o evento." });
+    if (!deleted) return reply(request, 409, { error: "O evento já não existe ou não pôde ser eliminado." });
+    return reply(request, 200, { success: true, event_id: eventId, slug: event.slug, message: "Evento e dados associados eliminados. A conta do cliente foi mantida." });
+  }
+
   if (body.action === "list-existing-clients") {
     const clients: { email: string }[] = [];
     for (let page = 1; page <= 20; page++) {
