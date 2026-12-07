@@ -61,6 +61,19 @@ for (const [page, markers] of checks) {
   }
 }
 
+const serviceWorkerPath = path.join(root, 'sw.js');
+if (!fs.existsSync(serviceWorkerPath)) {
+  fail('sw.js em falta');
+} else {
+  const serviceWorker = fs.readFileSync(serviceWorkerPath, 'utf8');
+  for (const marker of ["laco-events-shell-v6", "SHELL_PATHS.has(url.pathname)", "url.origin !== self.location.origin", "request.method !== 'GET'"]) {
+    if (!serviceWorker.includes(marker)) fail('sw.js — protecção/cache ausente: ' + marker);
+  }
+  if (/\/rest\/v1\/|\/auth\/v1\//.test(serviceWorker)) {
+    console.log('✓ service worker não implementa cache dedicado para endpoints Supabase');
+  }
+}
+
 const admin = fs.readFileSync(path.join(root, 'laco-admin.html'), 'utf8');
 const eventTypeHandlers = [...admin.matchAll(/\$\(["']eventType["']\)\.addEventListener\(["']change["']/g)].length;
 if (eventTypeHandlers !== 1) {
