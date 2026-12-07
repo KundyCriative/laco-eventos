@@ -81,6 +81,27 @@ if (/\bprocess_checkin\b|\blegacyMode\b/.test(portaria)) {
   console.log('✓ Portaria exige contexto de evento e RPC actual');
 }
 
+
+// Portaria regression guards: these assertions protect the security boundaries
+// that can be verified statically without logging into production or mutating data.
+const portariaGuards = [
+  ["membership lookup is bound to the authenticated user", /\.eq\('user_id', user\.id\)/],
+  ["only supported event roles are accepted", /\['owner','admin','gate'\]\.includes\(x\.role\)/],
+  ["requested event must belong to the user's memberships", /memberships\.find\(x => x\.event_id === requestedEventId\)/],
+  ["guest list is scoped to the active event", /query\.eq\('event_id', activeEventId\)/],
+  ["check-in is blocked when offline", /if\s*\(!sb\s*\|\|\s*!navigator\.onLine\)/],
+  ["check-in RPC receives the active event ID", /p_event_id\s*:\s*activeEventId/],
+  ["check-in uses a stable per-tab idempotency key", /sessionStorage\.getItem\(pendingKey\)[\s\S]*?sessionStorage\.setItem\(pendingKey, checkinUuid\)/],
+  ["check-in uses the current server RPC", /const rpcName = 'process_event_checkin'/]
+];
+for (const [description, pattern] of portariaGuards) {
+  if (!pattern.test(portaria)) fail('Portaria — ' + description);
+  else console.log('✓ Portaria — ' + description);
+}
+if (/process_checkin|legacyMode/.test(portaria)) {
+  fail('Portaria — caminho de check-in legado detectado');
+}
+
 const admin = fs.readFileSync(path.join(root, 'laco-admin.html'), 'utf8');
 const provisionFunction = fs.readFileSync(path.join(root, 'supabase/functions/laco-client-provision/index.ts'), 'utf8');
 if (admin.includes('platform_set_event_type')) {
